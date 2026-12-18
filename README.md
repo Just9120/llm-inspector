@@ -2,11 +2,9 @@
 
 LLM Inspector — локальное Windows-приложение для мониторинга, аналитики и диагностики LLM. Go core, Wails v2 и русский Svelte/TypeScript UI: пять разделов — обзор, история, аналитика, backend и настройки. Подробности открываются по мере необходимости.
 
-Версия — **1.0** (в файлах сборки `1.0.0`). Финальный релиз ещё не опубликован: ручные Windows, performance и encrypted two-host проверки выполняются отдельной Goal. Старые `v1.0.0-rc.*` — исторические C#-сборки, не текущая Go-версия. Точное состояние, readiness и Evidence: [delivery-plan.md](docs/delivery-plan.md), [project-spec.md](docs/project-spec.md).
+Версия приложения — **1.0** (в файлах сборки `1.0.0`). Финальный релиз ещё не опубликован. Windows, performance и encrypted two-host проверки описаны в соответствующих [процедурах](#навигация). `v1.0.0-rc.*` относятся к прежней C#-сборке. Действующие требования описаны в [Project Spec](docs/project-spec.md).
 
-Переход на Go доставлен через [PR #39](https://github.com/Just9120/llm-inspector/pull/39) и [исправление checkout policy #40](https://github.com/Just9120/llm-inspector/pull/40); [CI проверенного main](https://github.com/Just9120/llm-inspector/actions/runs/33975817279) прошёл build/tests/native smoke. Это подтверждение реализации, не разрешение финальной публикации и не ручная проверка всех Windows-сценариев.
-
-## Возможности
+## Возможности текущей сборки
 
 - Прозрачный local HTTP/SSE proxy для Ollama, llama.cpp и LM Studio: OpenAI-compatible `GET /v1/models`, `POST /v1/chat/completions`; для LM Studio также native `POST /api/v1/chat`.
 - Активные запросы, этапы, tokens/context/timings, progress/ETA, operations/tools и диагностика с явным различием факта, гипотезы и недостаточности данных.
@@ -56,7 +54,9 @@ Remote ingress включается в настройках только пос�
 
 ### Для разработки и локальной проверки
 
-Нужны Windows x64, PowerShell 7, WebView2 и exact toolchains из `.go-version`, `.node-version`, `.npm-version`: Go `1.27.1`, Node.js `22.23.1`, npm `12.0.2`. Команды выполняются из root:
+Для обычного PR выполни локально минимальные проверки по изменению и риску и отдельные REQUIRED до push. Для документации и CI используй [переносимый preflight](docs/ci-cd-rules.md#локальная-проверка-перед-push). Штатный CI выполняется в GitHub Actions. Общий LocalCI применяется по явному запросу на конкретную полную регрессию или специальную диагностику.
+
+Для полной Windows-сборки нужны Windows x64, PowerShell 7, WebView2 и exact toolchains из `.go-version`, `.node-version`, `.npm-version`: Go `1.27.1`, Node.js `22.23.1`, npm `12.0.2`. Команды выполняются из root:
 
 ```powershell
 ./scripts/build-windows.ps1
@@ -65,7 +65,7 @@ Remote ingress включается в настройках только пос�
 
 Первый скрипт проверяет pins, Go formatting/module integrity/vet/tests/build, делает locked `npm ci`, устанавливает pinned Wails CLI `v2.15.0` в `artifacts/tools`, генерирует bindings/assets, проверяет frontend и собирает `build/bin/LlmInspector.exe`. Windows build фиксирует `CGO_ENABLED=0`, проверяет это в metadata готового executable и восстанавливает caller environment при выходе; наличие C compiler на runner не меняет режим сборки. Native smoke запускает **этот** GUI executable и требует actual exit 0 после WebView2/bridge/proxy/history/privacy проверок. Второй скрипт локально проверяет release manifest/SBOM/checksums и негативные tamper cases; ничего не публикует.
 
-После первого full build доступны focused checks:
+Для затронутых компонентов после первого full build используй подходящие проверки из списка:
 
 ```powershell
 ./scripts/validate-go.ps1
@@ -77,7 +77,7 @@ npm --prefix frontend test
 
 Перед full build остановите preview из того же checkout: native frontend dependencies могут быть заблокированы работающим Vite. `artifacts/`, `build/bin/`, `frontend/node_modules/`, `frontend/dist/` и Wails bindings — generated/ignored output, не source.
 
-CI выполняет ту же последовательность в [.github/workflows/ci.yml](.github/workflows/ci.yml), check `windows-go`: ephemeral Windows runner, read-only token, SHA-pinned actions. C#/.NET/Avalonia production path удалён; historical source остаётся в Git. Server CD отключён. Release workflow отдельный, final-tag-only; создание tag/публикация сейчас не авторизованы.
+[CI](.github/workflows/ci.yml) выбирает профиль и выставляет обязательный `windows-go`. Нативный профиль использует отдельный Windows runner с read-only token и SHA-pinned Actions. [Release workflow](.github/workflows/release.yml) привязан к финальному тегу. Серверный CD отключён.
 
 ## Данные и ограничения
 
@@ -91,18 +91,17 @@ Optional operation/session correlation требует полного набор�
 
 Automated smoke не заменяет ручную Windows Home/Pro матрицу, реальный tray/autostart walkthrough, backend/client compatibility и controlled E12 overhead measurements. Remote telemetry не получает локальные GPU/process значения. Нет installer, automatic updates, Linux/macOS или новых protocols.
 
+## Рабочее состояние
+
+Локальный ID проекта — `github.com/just9120/llm-inspector`. В `~/.codex/project-state/github.com/just9120/llm-inspector/` находятся `active/` для checkpoint текущей Goal, `backlog.md` для открытых обязательств и `audits/` для материалов проверок. Для работы из чистого клона начни с Project Spec, команд репозитория и Git. Состояние текущей Goal подключай по её локальной записи или передаче от владельца.
+
 ## Навигация
 
 - [AGENTS.md](AGENTS.md) — repository router и execution boundaries.
-- [docs/project-spec.md](docs/project-spec.md) — canonical scope, epics, 143 initial / 168 full atomic AC и Evidence.
-- [docs/delivery-plan.md](docs/delivery-plan.md) — текущая Goal, checkpoint, current/previous readiness.
-- [docs/delivery-plan-archive.md](docs/delivery-plan-archive.md) — история, не current source of truth.
+- [docs/project-spec.md](docs/project-spec.md) — действующие требования, AC и привязка к исходной редакции.
 - [docs/ci-cd-rules.md](docs/ci-cd-rules.md) — обязательный safety contract.
 - [docs/architecture.md](docs/architecture.md) — актуальные components, ownership, data flow и ограничения.
 - [docs/runbooks/windows-release.md](docs/runbooks/windows-release.md) — final portable release и Windows gates.
 - [docs/runbooks/windows-validation.md](docs/runbooks/windows-validation.md) — подготовка Windows Evidence, read-only process capture и ограничения измерений.
 - [docs/runbooks/backend-lifecycle.md](docs/runbooks/backend-lifecycle.md) — безопасное управление локальным backend.
 - [docs/runbooks/secure-remote-access.md](docs/runbooks/secure-remote-access.md) — private remote setup, threat model и LIVE checklist.
-- [Upstream requirements](https://docs.google.com/document/d/1r4o0UiJohJf34j3nL56LWnOxGRi7WDC3jqoDIIjDTnA/edit) — provenance; canonical source of truth — project-spec.
-
-Context Bundle Builder и AI tooling workstreams отсутствуют; optional документы для них не создаются.

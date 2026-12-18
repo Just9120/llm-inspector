@@ -12,7 +12,7 @@
 
 Этот документ — единственный canonical source of truth для согласованных product scope, features, business rules, acceptance criteria и durable constraints LLM Inspector.
 
-Пользователь явно согласовал все требования из [upstream Google Doc](https://docs.google.com/document/d/1r4o0UiJohJf34j3nL56LWnOxGRi7WDC3jqoDIIjDTnA/edit). Пункты без `[Backlog]` входят в initial release scope. Пункты с `[Backlog]` являются согласованным product backlog и не входят в readiness denominator initial release до отдельной authorization реализации.
+Пользователь явно согласовал все требования из исходного Google Docs «Требования к проекту LLM Inspector» (`1r4o0UiJohJf34j3nL56LWnOxGRi7WDC3jqoDIIjDTnA`). Пункты без `[Backlog]` входят в initial release scope. Пункты с `[Backlog]` являются согласованным product backlog и не входят в readiness denominator initial release до отдельной authorization реализации.
 
 Upstream документ остаётся provenance source, но после ратификации не заменяет этот contract. Изменения upstream сами по себе не меняют scope. Изменять требования, business rules, AC или durable constraints можно только по новой explicit user instruction.
 
@@ -39,7 +39,7 @@ Upstream документ остаётся provenance source, но после р
 - Inspector не требует dedicated GPU для запуска. Недоступный GPU/driver metric source даёт `unavailable`; hardware sizing самого LLM backend не принадлежит Inspector.
 - Release Evidence для supported matrix требует clean install, upgrade, launch, tray/background, proxy, SQLite recovery и critical end-to-end suite на соответствующей Windows installation.
 
-Основание compatibility decision: explicit approval `GOAL-002` от `2026-09-02`; подробная lifecycle rationale и evidence links находятся в [`architecture.md`](architecture.md#3-supported-platform-matrix).
+Основание compatibility decision: explicit approval `GOAL-002` от `2026-09-02`; подробная lifecycle rationale и evidence links находятся в [архитектуре](architecture.md#стек-и-границы).
 
 ## 3. Cross-cutting business rules
 
@@ -113,7 +113,6 @@ Evidence status: ✅ | ◐ | ❌ | — | N/A
 
 ### EPIC-01 — Windows application и границы первой версии
 
-**Status:** 🟦 IN PROGRESS
 **Goal:** предоставить Windows desktop application для observation/analytics/diagnostics локальных LLM без lifecycle management.
 
 Acceptance criteria:
@@ -131,8 +130,6 @@ Acceptance criteria:
 Definition of Done: `8/8` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-02 — Backend/client adapters и OpenAI-compatible API
-
-**Status:** 🟩 READY
 
 **Goal:** наблюдать обязательные local backends и compatible clients через штатную endpoint configuration.
 
@@ -158,7 +155,6 @@ Definition of Done: `15/15` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-03 — Live state и качество telemetry
 
-**Status:** 🟩 READY
 **Goal:** показывать реальное состояние active request без fabricated progress.
 
 Acceptance criteria:
@@ -181,7 +177,6 @@ Definition of Done: `13/13` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-04 — Tokens, context и timings
 
-**Status:** 🟩 READY
 **Goal:** объяснять объём prompt/context и latency decomposition по доступным backend data.
 
 Acceptance criteria:
@@ -203,7 +198,6 @@ Definition of Done: `12/12` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-05 — Agent operations, tools и concurrency
 
-**Status:** 🟩 READY
 **Goal:** представлять multi-turn agent workflow как изолированную ordered operation.
 
 Acceptance criteria:
@@ -221,7 +215,6 @@ Definition of Done: `8/8` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-06 — System resource telemetry
 
-**Status:** 🟩 READY
 **Goal:** коррелировать system resource load с request timeline без недостоверной attribution.
 
 Acceptance criteria:
@@ -239,7 +232,6 @@ Definition of Done: `8/8` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-07 — Explainable diagnostics и errors
 
-**Status:** 🟩 READY
 **Goal:** объяснять bottlenecks и errors на основе наблюдаемых metrics, отделяя facts от hypotheses.
 
 Acceptance criteria:
@@ -265,7 +257,6 @@ Definition of Done: `16/16` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-08 — Local history, analytics и retention
 
-**Status:** 🟩 READY
 **Goal:** хранить и анализировать только technical metadata с управляемым retention.
 
 Acceptance criteria:
@@ -293,7 +284,6 @@ Definition of Done: `18/18` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-09 — Privacy, locality и transparent proxying
 
-**Status:** 🟩 READY
 **Goal:** доказуемо исключить user content из data surfaces и сохранить API semantics.
 
 Acceptance criteria:
@@ -317,7 +307,6 @@ Definition of Done: `14/14` AC, включая automated negative privacy/pass-t
 
 ### EPIC-10 — Background operation и Windows notifications
 
-**Status:** 🟩 READY
 **Goal:** продолжать monitoring в фоне и уведомлять без спама.
 
 Acceptance criteria:
@@ -335,7 +324,6 @@ Definition of Done: `8/8` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### EPIC-11 — Anonymized diagnostic snapshot
 
-**Status:** 🟩 READY
 **Goal:** создавать локально проверяемый diagnostic artifact, безопасный для передачи человеку или coding agent.
 
 Acceptance criteria:
@@ -355,7 +343,6 @@ Definition of Done: `10/10` AC, включая automated negative privacy tests;
 
 ### EPIC-12 — Reliability, overhead и regression correlation
 
-**Status:** 🟦 IN PROGRESS
 **Goal:** не ухудшать inference заметно, изолировать collector failures и сохранять историю корректной.
 
 Acceptance criteria:
@@ -382,8 +369,6 @@ Backlog requirements согласованы и не входят в initial rele
 
 ### BACKLOG-01 — Backend/model lifecycle management
 
-**Status:** 🟩 READY
-
 - `B01-AC01`: Пользователь может запустить supported backend. [source: `UP-C01-05`]
 - `B01-AC02`: Пользователь может остановить supported backend. [source: `UP-C01-05`]
 - `B01-AC03`: Пользователь может restart supported backend. [source: `UP-C01-05`]
@@ -393,8 +378,6 @@ Backlog requirements согласованы и не входят в initial rele
 Definition of Done: `5/5` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### BACKLOG-02 — Secure remote/LAN connectivity
-
-**Status:** 🟦 IN PROGRESS
 
 - `B02-AC01`: Inspector наблюдает backend на другом PC при explicit remote configuration. [source: `UP-C01-06`]
 - `B02-AC02`: Inspector наблюдает backend в LAN без assumption, что transport latency равна inference latency. [source: `UP-C01-06`]
@@ -410,8 +393,6 @@ Definition of Done: `9/9` AC, security/threat-model review и SPEC/CODE/TEST/CI 
 
 ### BACKLOG-03 — Linux и macOS
 
-**Status:** ⬜ BACKLOG
-
 - `B03-AC01`: После подтверждённого product demand приложение имеет поддерживаемый Linux distribution target. [source: `UP-C01-07`]
 - `B03-AC02`: После подтверждённого product demand приложение имеет поддерживаемый macOS distribution target. [source: `UP-C01-07`]
 - `B03-AC03`: Добавление platforms не отменяет Windows-first support и regression gates. [source: `UP-C01-07`]
@@ -420,16 +401,12 @@ Definition of Done: `3/3` AC, platform matrices и SPEC/CODE/TEST/CI `✅`; DEPL
 
 ### BACKLOG-04 — Дополнительные API protocols
 
-**Status:** ⬜ BACKLOG
-
 - `B04-AC01`: Новый protocol добавляется только при подтверждённом использовании supported client. [source: `UP-C02-12`]
 - `B04-AC02`: Добавленный protocol сохраняет cross-cutting telemetry quality, privacy и transparent pass-through rules. [source: `UP-C02-12`]
 
 Definition of Done: `2/2` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### BACKLOG-05 — Multiple GPUs
-
-**Status:** 🟩 READY
 
 - `B05-AC01`: Inspector обнаруживает несколько supported GPU devices. [source: `UP-C04-03`]
 - `B05-AC02`: Resource UI показывает metrics раздельно для каждого device. [source: `UP-C04-03`]
@@ -439,114 +416,10 @@ Definition of Done: `3/3` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
 ### BACKLOG-06 — Export analytics
 
-**Status:** 🟩 READY
-
 - `B06-AC01`: Пользователь экспортирует выбранный range anonymized technical history. [source: `UP-C09-04`]
 - `B06-AC02`: Пользователь экспортирует aggregate metrics за выбранный range. [source: `UP-C09-04`]
 - `B06-AC03`: Export проходит тот же negative content corpus, что diagnostic snapshot, и не содержит request/response content. [source: `UP-C09-04`]
 
 Definition of Done: `3/3` AC, SPEC/CODE/TEST/CI `✅`, DEPLOY/LIVE `N/A`.
 
-## 7. Current readiness и Evidence
-
-> **Operational snapshot — Go code delivery verified, 2026-09-05T16:16:10Z.** Проверенный code SHA `49d1e9aaf48c8b6780803dcc115100e3a2a5b5f7`, exact-main [CI 33975817279](https://github.com/Just9120/llm-inspector/actions/runs/33975817279) SUCCESS. Для 13 эпиков выполнены все AC и обязательные SPEC/CODE/TEST/CI: они READY. GOAL-006 завершена после docs PR #41 и main CI 33978125113 на `88cbe291309105c495da5f488d23d48f8c74b007`, [terminal Evidence](https://github.com/Just9120/llm-inspector/pull/39#issuecomment-5553245062). GOAL-007 начинает закрытие оставшихся Windows gates; новых product AC credit пока нет. Product readiness и готовность публичного release не равны Goal DoD.
-
-Пересчитаны все **168 уникальных atomic AC** текущего contract: **143 initial**, **25 backlog**. Кредит бинарный: выполненный AC = 1; частичный или требующий отсутствующего actual runtime = 0. Ни прошлые проценты, ни coverage/число tests не использованы как denominator.
-
-| Epic | Status | Completed / total | Readiness | SPEC | CODE | TEST | CI | DEPLOY | LIVE |
-|---|---|---:|---:|---|---|---|---|---|---|
-| EPIC-01 | 🟦 IN PROGRESS | 7/8 | 87.5% | ✅ | ✅ | ◐ | ✅ | N/A | N/A |
-| EPIC-02 | 🟩 READY | 15/15 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-03 | 🟩 READY | 13/13 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-04 | 🟩 READY | 12/12 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-05 | 🟩 READY | 8/8 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-06 | 🟩 READY | 8/8 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-07 | 🟩 READY | 16/16 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-08 | 🟩 READY | 18/18 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-09 | 🟩 READY | 14/14 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-10 | 🟩 READY | 8/8 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-11 | 🟩 READY | 10/10 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| EPIC-12 | 🟦 IN PROGRESS | 7/13 | 53.8% | ✅ | ✅ | ◐ | ✅ | N/A | N/A |
-| **Initial release total** | **🟦 IN PROGRESS** | **136/143** | **95.1%** | ✅ | ✅ | ◐ | ✅ | N/A | N/A |
-| BACKLOG-01 | 🟩 READY | 5/5 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| BACKLOG-02 | 🟦 IN PROGRESS | 5/9 | 55.6% | ✅ | ✅ | ◐ | ✅ | N/A | — |
-| BACKLOG-03 | ⬜ BACKLOG | 0/3 | 0% | ✅ | — | — | — | N/A | N/A |
-| BACKLOG-04 | ⬜ BACKLOG | 0/2 | 0% | ✅ | — | — | — | N/A | N/A |
-| BACKLOG-05 | 🟩 READY | 3/3 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| BACKLOG-06 | 🟩 READY | 3/3 | 100% | ✅ | ✅ | ✅ | ✅ | N/A | N/A |
-| **Full agreed roadmap total** | **🟦 IN PROGRESS** | **152/168** | **90.5%** | ✅ | ◐ | ◐ | ◐ | N/A | — |
-
-**Без кредита:** E01-AC01 (1: Windows Home/Pro exact-artifact release matrix); E12-AC01..06 (6: controlled overhead/throughput/idle); B02-AC01/02/04/05 (4: actual other-PC/LAN/VPS/authenticated encrypted flow); B03-AC01..03 (3: conditional platforms); B04-AC01..02 (2: conditional protocols). Итого 7 initial / 16 full невыполненных AC. У B02 code/tests обеспечивают путь, но localhost fixtures не доказывают четыре фактических multi-host AC или обязательный LIVE.
-
-### AC → проверенное основание
-
-Пути ниже от root repository. Каждая строка покрывает только указанные IDs; остальные AC перечислены выше как непроверенные. UI подтверждён actual five-screen WebView2 smoke и визуальным обзором; native dangerous actions проверяются isolated fixtures, а не изменением пользовательской машины.
-
-| Подтверждённые AC | Count | CODE / TEST / product surface |
-|---|---:|---|
-| E01-AC02..08 | 7 | Go/Wails build, `main_windows.go`, `host_windows_test.go`, `internal/desktop/*_test.go`, `frontend/src/App.svelte` и пять screens; actual native smoke. Наблюдение не вызывает lifecycle. Exact clean-checkout build проверяется отдельно от Windows Home/Pro matrix. |
-| E02-AC01..06 | 6 | `internal/telemetry/session_test.go`, `native_test.go`: три adapter fixtures на каждом chunk boundary, usage/native timings, invalid/ambiguous → unavailable; `RequestDetail.svelte` / `Metric.svelte`. |
-| E02-AC07..12 | 6 | `internal/gateway/gateway_test.go` attribution paths и generic fallback; endpoint URLs в App/README. Настройка клиента не требует fork; actual versions E2E — отдельный manual gate. |
-| E02-AC13..15 | 3 | `internal/gateway/transparency_test.go`, `telemetry_test.go`, `internal/telemetry/agent_test.go`: HTTP/SSE streaming order, fragmented tools, cancellation и byte relay. |
-| E03-AC01..13 | 13 | `internal/state/live_test.go`, `internal/domain/live.go`, native stage fixtures, App.svelte/Metric.svelte: single stage, elapsed, guarded ETA/progress, typed terminal/cancel/error, quality labels. |
-| E04-AC01..12 | 12 | `internal/telemetry/{session,native}_test.go`, `internal/state/correlation_test.go`, RequestDetail.svelte и analytics: tokens/context breakdown, adjacent delta, times/speeds, cold/warm; unknown fields unavailable, reasoning content отсутствует. |
-| E05-AC01..08 | 8 | `internal/state/operations_test.go`, `internal/gateway/telemetry_test.go`, `internal/history/detail_test.go`, Operation.svelte: exact IDs/sequence, ordered tool counts/status/qualified duration, concurrency/ambiguous isolation. |
-| E06-AC01..08 | 8 | `internal/resources/{probe_windows,project,monitor,pipeline}_test.go`, gateway/resources_test.go, Resources.svelte и History: actual/synthetic native sources, strict PID/start/path, timestamp+stage, fresh traffic и remote unavailable. |
-| E07-AC01..12 | 12 | `internal/diagnostics/rules_test.go`: versioned thresholds, fact/hypothesis/insufficient, false-positive boundaries и explicit stall signal. Engine integration проверяет request-scoped historical GPU sample; UI показывает capture time/evidence. |
-| E07-AC13..16 | 4 | `internal/gateway/errors_test.go`, history/{error_mapping,analytics}_test.go, Analytics.svelte: typed origins, exact correlation, recurring minimum 2 и period frequency denominator. |
-| E08-AC01..05 | 5 | `internal/history/{store,detail}_test.go`, desktop/facade_test.go, History.svelte/Operation.svelte: persisted request/session/operation, все filters и operation resource timeline. |
-| E08-AC06..15 | 10 | `internal/history/analytics_test.go` и Analytics.svelte: trends, mean/median/nearest-rank P95, minimum 3, два filtered cohorts, baseline degradation. |
-| E08-AC16..18 | 3 | `internal/history/detail_test.go`, desktop/facade_test.go, Settings.svelte: 7/30/90/indefinite, startup/settings cleanup, exact transactional preview/hash, newer children не удаляются каскадно. |
-| E09-AC01..06 | 6 | `internal/artifact/snapshot_test.go`, telemetry/agent_test.go, history/recovery_test.go: synthetic private corpus не попадает в DB/WAL/export; schema-only technical tables, bounded parser и закрытые DTO. |
-| E09-AC07..12 | 6 | `internal/gateway/{gateway,transparency,remote}_test.go`, main_windows.go/CSP: loopback/default-local, no external telemetry, no redirects/environment proxy, exact HTTP/SSE/tool payload pass-through. |
-| E09-AC13..14 | 2 | Settings.svelte явно перечисляет technical categories, отдельное хранение settings/DPAPI/cache и retention истории; actual value берётся через facade GetRetention, применение проверяется facade/retention tests. |
-| E10-AC01..08 | 8 | `internal/background/{tray_windows,autostart_windows,notifications,settings}_test.go`, resources/pipeline_test.go, host before-close/tray wiring: hidden pipeline, native message loop, exact registration/rollback, четыре события/silent/dedup. Shell notification API в tray tests заменён; manual tray/autostart walkthrough ещё не выполнен. |
-| E11-AC01..10 | 10 | `internal/artifact/{snapshot,bounds,environment}_test.go`, desktop/facade_test.go и ArtifactDialog/History: local exact preview/save, interval/operation selection, version ambiguity → unavailable, allowlist/privacy negative corpus. |
-| E12-AC07..11 | 5 | `internal/resources/monitor_test.go`, gateway/resources_test.go, desktop/engine_test.go и history/recovery_test.go: collector/storage failure isolation, normal/process-kill WAL recovery, post-restart append. |
-| E12-AC12..13 | 2 | desktop/engine_test.go `TestRuntimeFactsReachUIHistoryAndSnapshotWithoutInventedVersions`, artifact/environment_test.go, history/analytics_test.go: request-scoped versions/config ID, mixed facts и insufficient correlation. |
-| B01-AC01..05 | 5 | `internal/lifecycle/{adapters,manager,runtime_windows}_test.go`, Backends.svelte/facade: typed native process/CLI, job ownership, busy/confirmation gates, exact loaded model and atomic parameters. Реальные версии отдельных runtime требуют manual compatibility. |
-| B02-AC03, B02-AC06..09 | 5 | `internal/gateway/remote_probe_test.go`, remote_test.go, `internal/remote/*_test.go`, Settings.svelte: separate availability/DNS+TCP metric, default-off/DPAPI/revoke, no direct public bind и no fabricated local resources. Не подтверждает фактический two-host flow. |
-| B05-AC01..03 | 3 | `internal/resources/project_test.go`, monitor_test.go и Resources.svelte: multiple distinct supported devices, separate selection/metrics, unavailable workload attribution. |
-| B06-AC01..03 | 3 | `internal/artifact/{snapshot,bounds}_test.go`, desktop/facade_test.go, History/ArtifactDialog: selected complete range, aggregates, same negative privacy corpus, exact saved preview. |
-
-Final delivery Evidence: [cutover PR #39](https://github.com/Just9120/llm-inspector/pull/39), merge `238d3ba5f7d607fa6768a6092f9cd3f2ce36f3fd`; [checkout policy fix #40](https://github.com/Just9120/llm-inspector/pull/40), merge `49d1e9aaf48c8b6780803dcc115100e3a2a5b5f7`. PR CI `33965234911` / `33975525588` и main CI `33975166335` / `33975817279` — SUCCESS, required skips отсутствуют. Final exact-main local build/smoke/release suite PASS. 149 internal test functions + fuzz seed corpus, root host 2 tests, frontend format/Svelte/TypeScript/3 Node tests; отдельный Go JSON test run: 201 pass events с subtests/seeds, 0 fail / 0 skip. Source/artifact hashes и ограничения воспроизводимости — в delivery checkpoint; ранние increment chains — в archive.
-
-### Audit quality review
-
-- **HIGH:** scope/denominator, parser/proxy byte/privacy contracts, SQL migration compatibility, typed process ownership и confirmation, bounded queues, local artifact allowlist — concrete source + positive/negative/boundary tests.
-- **MEDIUM:** desktop integration/UX и native OS behavior — actual WebView2 five-screen smoke, bridge/history/custom-profile checks и synthetic Windows fixtures; не все controls/DPI/accessibility/tray/real-client flows пройдены человеком.
-- **LOW / не подтверждено:** performance budgets, Windows Home clean-machine matrix, real encrypted two-host flow, compatibility всех runtime/client versions. Для этих gates нет readiness кредита или LIVE claim.
-- Возможные false positives: факт threshold не доказывает первопричину, CPU offload остаётся hypothesis; соседство по времени не correlation. Возможные false negatives: bounded telemetry drops, unknown provider fields и отсутствующий driver/source дают unavailable; это может скрыть реальную проблему, но не разрешает fabricated telemetry.
-- Coverage gaps: нет локального race detector (C compiler отсутствует), длительного fuzz/soak, visual regression/DPI matrix, полноценного frontend interaction suite всех actions и физического multi-GPU/remote verification. Число Go tests нельзя сравнивать 1:1 со старым C# test count.
-- Generated assets/bindings/node_modules/exe не source и не orphan code; vendored production code не добавлен. Legacy C#/.NET production/test scaffolding удалён, 14 protocol fixtures перенесены intact, reference SQL/matrix закреплён hashes. Устаревшая C# architecture/quickstart заменена actual Go map; archive не участвует в оценке.
-- Scope не расширен: E01-AC04 уточнён только по explicit owner approval; все 168 AC соответствуют текущему согласованному contract и не изменены этим docs PR. Contract stack/command edits в AGENTS/CI profile не меняют safety rules, permissions, final release gates или disabled CD.
-
-Повторный подсчёт ledger даёт те же 136/143 и 152/168, что final local review: **0 п.п. изменения**, denominator не изменился. CI закрыл отсутствующее Evidence, а не добавил AC. В active delivery plan остаются только эти current/previous snapshots; более ранние оценки и объяснение роста >10 п.п. — в archive.
-
-## 8. Resolved decisions и external gates
-
-Все известные SPEC decisions для активного implementation scope согласованы. Для доставленного scope implementation gaps закрыты; оставшиеся gates требуют внешнего Evidence либо нового согласования conditional backlog, а не вымышленного denominator:
-
-1. `GOAL-006`: перенос реализованных Windows-функций на Go завершён и подтверждён code/tests/CI. Documentation delivery/cleanup завершены; remaining Windows validation выполняется в GOAL-007. Прежний C# corpus — historical reference, не Go Evidence.
-2. `EPIC-12`: profiles/evaluator/frozen corpus перенесены; controlled reference runs для `E12-AC01..06` ещё не выполнены и остаются отдельной validation phase.
-3. `EPIC-01`: Windows Home и полная release matrix остаются обязательными. Следующая публикация разрешена только как final `v1.0.0` из `main` после required validation. Исторические immutable `v1.0.0-rc.*` не переиспользуются и не подтверждают Go artifact.
-4. `BACKLOG-01`: Go lifecycle parity подтверждена automated fixtures; llama.cpp и LM Studio exact runtime versions остаются manual compatibility gates, не blanket LIVE claim.
-5. `BACKLOG-02`: secure remote code и automated parity checks перенесены. Encrypted Windows↔VPS/second-PC `LIVE` test остаётся внешним gate и блокирует READY даже после выполнения code AC.
-6. `BACKLOG-03`: Linux/macOS остаются conditional backlog до нового explicit demand.
-7. `BACKLOG-04`: новый protocol не нужен для OpenCode/Hermes/Open WebUI; manual client E2E выполняются в отдельной validation phase без readiness credit по `B04-*`.
-
-Versioned diagnostic thresholds, minimum sample size и notification anti-spam policy зафиксированы в implementation/architecture и проверены boundary tests. Это закрытое CODE/TEST Evidence, не новая product requirement.
-
----
-
-## 9. Operational status block
-
-Этот блок можно обновлять по фактам без изменения durable product scope.
-
-- Recalculation: `2026-09-05T16:16:10Z`, повторный подсчёт canonical AC/ledger после verified code delivery; выполнение AC относительно final local Go review не изменилось.
-- Repository: `https://github.com/Just9120/llm-inspector`.
-- Verified code revision: `49d1e9aaf48c8b6780803dcc115100e3a2a5b5f7`, exact-main CI `33975817279` SUCCESS; code PR #39/#40 MERGED.
-- Active approved Goal: `GOAL-007`; Windows-only по explicit owner decision. B03 остаётся conditional backlog, B04 ждёт конкретного protocol/client decision. GOAL-006 DONE подтверждена terminal Evidence; current checkpoint — delivery-plan.
-- Initial `136/143 = 95.1%`; full `152/168 = 90.5%`. Полный ledger и 16 отсутствующих AC — §7. Product readiness не равна Goal DoD или готовности публичного release.
-- Historical C# Evidence находится в delivery archive/Git, не подтверждает Go artifact.
-- DEPLOY N/A; no release/tag/WinGet. Manual Windows/performance/compatibility и encrypted two-host LIVE — отдельные gates.
+Проверки и рабочие статусы ведутся по [README](../README.md#рабочее-состояние).
