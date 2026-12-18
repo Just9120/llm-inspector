@@ -1,176 +1,112 @@
-# Настройка и исправление CI/CD
+# CI/CD — проверка изменений, поставка и восстановление
 
-Читай этот документ при первоначальной настройке CI/CD, изменении pipeline и исправлении его проблем. Он задаёт требования к workflows, triggers, checks, runners, permissions, artifacts, CD и связанным настройкам. Повседневный flow агента и Goal определяет корневой [AGENTS.md](../AGENTS.md); команды и процедуры проекта находятся по его routing.
-
-Адаптируй правила к фактическому стеку и согласованному scope. Перечень возможностей не требует внедрять все инструменты. Workflows/scripts/runbooks можно исправлять внутри разрешённой Goal; изменение общей политики, модели доступа и safety exceptions требует соответствующего решения пользователя. Обновлённые инструкции не изменяют CI/CD автоматически: в порученной адаптации сначала сверь actual workflows/settings/scripts, используй уже работающие selection/reuse/full profiles и сохрани согласованные проектные исключения.
+Для обычной поставки используй §1–2 и применимые процедуры из README. При настройке или сбое подключай соответствующие разделы ниже. Поручение задаёт предел действий. Проектные команды и настройки проверяй по действующим scripts, workflows, protections и runbooks.
 
 ## 1. Границы CI, CD и окружений
 
-- Базовый flow — локальный preflight → CI и применимое review актуальной revision PR/MR → merge → применимый CD → проверка работающей версии. До merge соблюдай обязательные checks, review и repository protections. После каждого merge, требующего deployment, поставь точную merge revision/artifact на целевую платформу проекта (VPS, Cloudflare, Google Cloud или другую) и подтверди работающую версию обязательными post-checks.
-- Разделяй проверку кода и изменение окружения по jobs, triggers, credentials и permissions. Отдельные workflow-файлы необязательны. Проверка PR не должна незаметно запускать production deploy.
-- Различай runtime environment, GitHub Environment, вариант продукта и операцию delivery. Для каждого GitHub Environment установи назначение, jobs, targets, configuration и access/protection rules; укажи связь с runtime environment, если она есть. Не вводи обязательный набор dev/staging/production. Вариант продукта требует отдельного окружения только при самостоятельной цели deployment.
-- Для каждого изменения определи применимость deployment. Изменение документации без влияния на runtime не требует искусственного CD. Неизвестный target или отсутствующий доступ не означают N/A.
-- Для переносимых jobs используй Linux по умолчанию. Если сборка или проверка требует конкретной ОС, запускай её на целевой ОС. Выделяй платформенно-зависимую проверку в отдельный job, когда это сохраняет охват без несоразмерного повторного setup. Основание выбора другой ОС фиксируй в проектной процедуре.
+Три штатных профиля GitHub Actions — `CI`, `Deploy` и `Full regression`. Для проектов без deployment применимость `Deploy` определяется scope и контрактом проекта.
+
+1. **До push.** Локально выполни минимальный набор тестов по затронутому поведению и рискам. На точном кандидате закрой отдельные REQUIRED до отправки. При отсутствии исполнителя обязательный этап остаётся заблокированным. Подтверждённую ошибку проекта исправь и перепроверь в той же ветке. Для обычного PR не проверяй готовность LocalCI и не запускай его. Общий LocalCI используй только по явному запросу владельца на конкретную полную регрессию или специальную диагностику.
+2. **CI в GitHub Actions.** После первого разрешённого push сразу открой PR Ready for review. При открытии и обновлении PR выполняй штатные базовые проверки и тесты затронутого поведения. Сверь фактический SHA кандидата с моделью проекта, включая merge candidate при её применении. Дождись required checks и применимого review. Исправления до merge отправляй в ту же ветку одним push за цикл. Не обходи protections.
+3. **`Deploy` после merge.** выполни необходимые проверки `main` по контракту проекта, с подтверждённым reuse по §3, где он применим. При влиянии на runtime или входы поставки поставь точную merge revision или её артефакт в согласованную среду. Подтверди работающую версию, health/readiness и прикладной smoke. Правка документов без такого влияния проходит свой gate без CD.
+4. **`Full regression`** — весь применимый поддерживаемый набор только по явному запросу владельца на конкретный прогон. Используй точный SHA назначенной проектом ветки (сейчас `main`). Появление `master` или `development` само по себе не меняет назначенную ветку. Запускай локально при готовом профиле либо вручную в GitHub Actions через `workflow_dispatch`. Сразу после ручного запуска сверь `head_sha` записи GitHub с заказанным SHA. При расхождении останови свой прогон, если он ещё выполняется, и не засчитывай его результат. Если workflow поддерживает `expected_sha`, передай заказанный SHA и проверь `github.sha` до основных проверок. Полная регрессия сама по себе не запускает CD, аудит или пересчёт готовности.
+
+Разделяй PR validation и изменение окружения по triggers, jobs, credentials и permissions. Для сред установи target, назначение и protections. Неизвестный target или недоступный gate оставляет действие открытым. Для переносимых jobs используй Linux по умолчанию. Платформенные проверки запускай на нужной ОС, по возможности отдельной job без несоразмерного setup.
 
 ## 2. Validation и merge gates
 
-Минимальный CI входит в первую implementation Goal нового проекта: настрой его в первом PR с кодом, до merge обеспечь успешные применимые build/static checks и необходимые tests реализованного поведения. Развивай проверки вместе с функциональностью. Отсутствие pipeline не разрешает merge первого PR с кодом без CI. Аудит/bootstrap сами по себе не поручают его настройку; CD на целевую платформу проекта внедряй в согласованном delivery scope.
+В первом PR с кодом обеспечь минимальный CI для сборки, статики и поведения по применимости. Валидацию выполняй по единому проектному selector и набору команд из scripts. Сопоставь базу, кандидат, зависимости, версии инструментов и входы. Расхождения и CI-only этапы с причиной покажи в Validation Plan. Не копируй логику тестов в launcher или вторую suite. Отдельную настройку pipeline и CD выполняй в согласованном объёме.
 
-Используй Validation Plan проекта и canonical scripts без второй копии команд/AC. Перед push воспроизведи весь локально выполнимый профиль штатного PR CI на актуальном кандидате. Используй тот же selector или правила выбора CI для точных base/head и проверяемой ревизии. В Validation Plan укажи состав, общие с CI команды и нужное окружение. Полный регресс запускай отдельно. При несовместимой ОС выполни переносимую часть и используй доступное совместимое окружение для остальных обязательных локальных проверок. Недоступная или упавшая REQUIRED проверка до push блокирует push. Проверки, заранее отнесённые в Validation Plan к CI-only из-за требований платформы или среды CI, выполняются в обязательном CI до merge. Сначала используй существующие tests; новые нужны для существенного непокрытого поведения, важных рисков и содержательных регрессий. Один сценарий может подтверждать несколько AC; test на каждый AC/метод и обязательный TDD не требуются. Выбирай unit/integration/E2E по затронутым требованиям и риску. Coverage выявляет gaps, но не доказывает AC; CI обнаруживает только проверяемые нарушения.
-
-Выбирай проверки по назначению, риску и стоимости, а не только по метке `non-PG`, `postgres` или `E2E`. Простое изменение текста требует применимой проверки документации, а не искусственной E2E suite.
-
-Пример лёгкого профиля — изменение только `AGENTS.md` и `ci-cd-rules.md`, когда полный diff подтверждает отсутствие влияния на runtime, сборку и входы выпуска. До дорогого setup выбери проверки документов, ссылок и затронутых контрактов с сохранением применимого required gate. Если документы влияют на launcher, генерацию, выпуск или поставку самих документов, проверь затронутых потребителей и выполни нужные шаги. При неполном diff или неизвестном влиянии используй более широкий применимый набор по правилам affected selection.
-
-Разделяй полноту поддерживаемого test inventory и частоту запусков. Профили используют одни suites/команды, без второй реализации:
-
-| Профиль | Состав и запуск |
+| Что изменилось | Что проверять |
 | --- | --- |
-| Обычный CI PR | Применимые static/build, unit/component/API/DB/integration и критичное общее ядро по зависимостям и риску; действующие проектные исключения сохраняются. |
-| Полная регрессия main | По отдельному поручению на exact main SHA запускай весь поддерживаемый применимый набор, включая browser/native/recovery по проекту. По умолчанию локально. На CI-провайдере запускай по выбору владельца или по отдельному согласованию, если нужная проверка недоступна локально. Не запускает CD, полный аудит или пересчёт готовности. Не запускается автоматически после Goal или аудита. |
-| Специализированные | Load/stress/soak, large-data/resource qualification, fault/backup/restore и другие проверки по требованиям и выбранному scope в подходящей изолированной среде. |
+| Только документы, включая эталоны | Полный diff подтверждает отсутствие влияния на runtime, сборку и входы выпуска. Проверь документы, ссылки и затронутые контракты, сохрани итоговый required gate. При влиянии на launcher, генерацию или выпуск проверь потребителей. |
+| Известное влияние на код или поведение | Базовый PR-профиль и проверки затронутых компонентов и зависимостей. Учитывай AC, критичное общее ядро и риски доступа, денег, миграций и целостности данных. |
+| Общие входы, ошибка selector, неполный diff или неизвестное влияние | Расширь выборку до достаточного охвата и запиши причину. Учти config/lockfiles, миграции, test infrastructure и динамические связи. Неизвестный или необъяснимо пустой результат оставь открытым. |
 
-Property-based/stateful tests рассматривай для инвариантов, комбинаций входов и последовательностей действий; mutation testing — для силы существующих assertions; fuzzing — для парсеров, импортов, протоколов и другого недоверенного ввода. Выбирай по риску и стоимости, без обязательного инструмента или целевого mutation score. Небольшие полезные проверки могут входить в обычный CI; дорогие кампании относятся к специализированному scope и автоматически не запускаются. Для кампаний определи scope, лимиты времени/ресурсов и условия остановки; сохраняй seed/минимальный контрпример либо другой способ воспроизведения failure вместе с revision. Mutation score не подтверждает READY. Новый тестовый профиль и обязательный workflow этим не вводятся.
+В обычном PR-профиле используй применимые static/build, unit, component, API, DB, integration и browser проверки. Дорогой широкий `affected` запускай отдельно в доступной допущенной среде по конкретному риску или поручению. Если он нужен для приёмки, включи в Validation Plan до push. Для включения дорогого профиля в обычный CI нужны обоснование и отдельное согласование.
 
-Команды, inventory, prerequisites, target revision и условия запуска держи в canonical scripts/README/процедурах проекта. Предоставь preflight PR и полную регрессию как отдельные команды или режимы общего скрипта без deployment. Сохраняй результаты по фактически выполненным suites, включая skips/ограничения. Отсутствующий профиль или сценарий — gap; присутствие config не доказывает запуск. Actions-версия полного профиля тоже расходует ресурсы. Обязательные автоматические расписания не вводи.
+Для существенного изменения выбери проверку, которая упадёт при нарушении контракта на реальном стыке. Отдельно проверь отказ или запрещённое действие. Для документации проверяй целостность ссылок, ID и расчётов. Не фиксируй формат заголовка, число AC, наличие старого снимка или архива, если они не являются действующим контрактом. Перенос данных проверяй и на сохранность обязательств.
 
-Дополнительные некритичные tests можно отложить. Проверки текущих AC, безопасного merge и существенных рисков (права, деньги, миграции, целостность данных) не откладывай; сохраняй обязательные tests/assertions/gates и согласованные исключения по разделу 9. Полная suite не компенсирует отсутствующие сценарии.
+Определи selection до тяжёлого setup. Поднимай БД, браузеры и другие сервисы только для jobs, которым они нужны. Запускай итоговый required gate и при сбое или отмене зависимых jobs. Учитывай итоги всех применимых jobs и основания skips. Required workflow не должен оставлять статус Pending из-за фильтров ветки, пути или сообщения commit. N/A требует подтверждённой неприменимости, reuse по §3 записывай отдельно. Ошибка selector, недоступность зависимости и незавершённый required job не дают PASS.
 
-Playwright внедряй лишь для небольшой обоснованной browser гарантии сверх unit/component/API; наличие frontend/PWA само по себе не требует framework или широкой device/browser matrix. Обычный запуск — headless, без UI/debug/watch, открытия окон/HTML-отчёта; диагностика по failure. Визуальный аудит и воспроизводимые assertions не заменяют друг друга; существующие обязательные browser gates сохраняются.
+Для проектов с CI защити основную ветку от прямого push, force-push и удаления. Требуй PR/MR и обязательный CI на актуальной ревизии (PR head, test merge commit или merge group). Сверь источник check с protections/rulesets. Ограничения платформы и согласованные исключения фиксируй. Для GitHub merge queue используй `merge_group`. Failed required command должна завершаться ошибкой, test discovery — находить ожидаемые tests. Запрещено скрывать обязательные сбои через `continue-on-error`, silent fallback или безусловный success. Self-review не заменяет required approval.
 
-Для существенных рисков проверяй настоящий entrypoint и execution model: user/group/permissions, isolated child process, версии зависимостей, concurrency, размер данных и CPU/RAM/IO по применимости. Wrapper/mock или маленький fixture не доказывают результат production профиля. Дорогую qualification запускай отдельно по scope; не используй production как тестовый стенд.
-
-Для affected selection начни с понятных групп по компонентам и зависимостям; усложняй selector только при измеримой пользе. Учитывай общие config/lockfiles, migrations, test infrastructure и динамические связи. Неизвестный impact, ошибка selector или неполный diff требуют более широкого подходящего набора; пустая выборка должна иметь объяснимое основание.
-
-Настрой точную проверяемую revision, изолированный workspace и воспроизводимую установку dependencies с lockfiles, когда применимо. Required command должна завершаться ошибкой при failure; test discovery должен находить ожидаемые tests. Silent fallback, безусловный success и `continue-on-error` не должны скрывать обязательную ошибку.
-
-Required checks и их источник устанавливай по фактическим rulesets/branch protection. Уточни revision model: PR head, test merge commit или merge group. После изменения revision требуется соответствующая validation; reuse после merge допустим только по условиям раздела 3. При merge queue настрой `merge_group` trigger. Self-review не заменяет обязательное approval, а зелёный YAML job не доказывает выполнение repository gate.
-
-Required workflow не должен зависать в ожидании из-за path/branch filters. Для выборочных jobs настрой итоговый required gate, который запускается после dependencies и проверяет результат каждого применимого required job, в том числе при failures/cancellations зависимостей.
-
-GitHub допускает успешное завершение отдельных checks со статусом `skipped` или `neutral`. По этому контракту skip допустим при заранее определённой неприменимости либо подтверждённом reuse по разделу 3. Reuse оформляй отдельным основанием с исходным run, не как неприменимость самих tests. Ошибочный filter, dependency failure или недоступность сервиса не являются N/A. Разбирай `failure`, `cancelled`, `timed_out`, отсутствие результата и неожиданный `action_required`, сохраняя обязательные gates.
+Используй существующие tests. Добавляй проверки существенных непокрытых AC, рисков или регрессий на подходящем уровне. Сохраняй обязательные assertions, browser gates и согласованные исключения. Coverage, mock и configuration сами по себе не доказывают поведение. Для существенного риска учитывай реальный entrypoint, execution model, данные и окружение.
 
 ## 3. Время CI и GitHub Actions minutes
 
-Избегай дублирующих запусков одной suite по `push` и `pull_request` без отдельной цели. Используй безопасные caches и обоснованную параллельность; не дроби быстрые команды на отдельные jobs без пользы. Отменяй устаревшие CI runs в пределах того же PR/workflow, сохраняя stateful операции и независимые проверки. Timeouts задавай по реальным операциям и поведению зависаний.
+Избегай дублей одной suite на `push` и `pull_request`. Отменяй устаревший CI того же PR/workflow через `concurrency` или эквивалент, сохраняя независимые и stateful jobs. Для длительных jobs задавай явные таймауты по фактической длительности и поведению зависаний. Используй безопасные caches по §4. Проверяй частые и дешёвые причины отказа до дорогих шагов, если это выгодно по истории. Не дроби быстрые команды и не сериализуй независимые jobs без пользы. Различай flaky, сбой среды и регрессию. Исправляй причину с сохранением assertions и gates.
 
-Определи selection/reuse до дорогого setup. Поднимай PostgreSQL, браузеры и другие сервисы и устанавливай специальные dependencies только в jobs, которым они нужны для оставшихся checks/build. Пропуск test step после безусловного setup не устраняет его стоимость.
+**PR → main reuse.** Применяй, если проекту нужно подтверждение на `main` и reuse устраняет подтверждённый повтор. Автоматически подтверди связь слитого PR, проверенных head/base/tested revision и текущего `main`, совпадение Git tree и всех влияющих inputs (dependencies, test/workflow/config и environment). Учти merge commit, squash/rebase или merge queue. Используй trusted repository/workflow и успех всех required jobs последнего релевантного run/attempt этой PR revision. Более новый failed, cancelled, незавершённый или неизвестный результат блокирует reuse. При отличиях, недоступных records или неподтверждённых inputs выполни необходимые проверки `main`. Запиши основание и source run ID. Reuse не заменяет проверку нового артефакта и применимый CD.
 
-После merge допускается reuse успешной PR validation вместо повторной suite, если автоматически подтверждены merged PR, связь head/base/tested revision с текущим main, совпадение проверенного Git tree и влияющих inputs: dependencies, test/workflow/config и environment. Учитывай фактический способ интеграции PR: merge commit, squash/rebase или merge queue; не навязывай два parent commit там, где их нет. Одинаковый tree сам по себе недостаточен: temporal/runtime и изменившиеся inputs требуют своих проверок. Проверь trusted repository/workflow и результаты всех required jobs последнего релевантного run/attempt для этой PR revision. Старый PASS не перекрывает более новый неуспешный, отменённый или незавершённый релевантный запуск.
+Сравнивай сопоставимые runs по времени ожидания, суммарному времени jobs и подтверждённому billing раздельно. Учитывай selection/fallback, setup, tests, build и CD. Бюджет и целевую длительность устанавливай по истории проекта. Стоимость не ослабляет gates. Спекулятивные reruns и длительное наблюдение на GitHub-hosted Actions требуют отдельного согласования и проверки остатка лимита. Ограниченные post-checks и обоснованный retry transient ошибки входят в согласованный scope. Самоизменение workflow или auto-fix push требует отдельной узкой automation с trusted trigger, минимальными правами и защитой от циклов.
 
-Неизвестные или изменившиеся inputs, недоступные records либо неподтверждённые условия reuse требуют выполнения необходимых checks; не подменяй их success. Для текущей revision сохраняй проверяемое решение reuse и ID исходного run. Reuse tests не отменяет проверку нового artifact и применимый CD; cache не заменяет эту процедуру.
+### Дополнительные проверки по риску
 
-Измеряй длительность CI и суммарный runner time отдельно от billing. Сравнивай сопоставимые изменения до/после оптимизации: выбранные tests, причины fallback, setup/build и повторы. Параллельность сама по себе не означает экономии minutes. Проектные бюджеты и цели устанавливай по измерениям; универсальный лимит времени или coverage target не вводи. Стоимость не разрешает ослаблять обязательные проверки.
-
-При оптимизации используй доступную историю PR/runs/jobs за заданный период, сверяя pagination, attempts и отменённые jobs. Раздели PR validation, main validation, build, CD и manual; manual workflow-ref SHA сам по себе не доказывает поставленного candidate. Измеряй setup, tests, build, ожидание и CD раздельно, насколько позволяют records. Runner sum по jobs, elapsed до результата и billable usage — разные величины; billing требует runner type, visibility и доступных billing records. Ранжируй предложения по подтверждённому baseline, цене/риску и сохраняемым гарантиям; численные затраты/экономию давай только с расчётом, недостаток данных обозначай. Новые speculative runs ради измерения не нужны.
-
-Цепочки hotfix связывай с основной работой через PR descriptions, project records, commits и diff, не по соседству номеров/слову fix. Различай регрессию, окружение, ошибку проверки, новый scope и плановое продолжение. При разборе выбранной Goal учитывай число CI/CD runs и суммарный runner time основных PR и подтверждённо связанных исправлений до завершения applicable delivery либо указанного момента проверки. Одни и те же jobs/attempts не считай повторно; период, неполную историю и неизвестные затраты обозначай. Подбери минимальный test реальной причины и проверь совокупный результат Goal; известные связанные CI failures исправляй batch в текущем PR по AGENTS.md, срочный safety hotfix не задерживай ради пакета. Исправленные исторические дефекты не выдавай за текущие.
-
-Flaky tests отличай от воспроизводимой регрессии и сбоев окружения по доступным logs/attempts. Исправляй подтверждённую причину; повторный зелёный run сам по себе не доказывает исправления. Не заменяй исправление ослаблением assertions, отключением tests или бесконтрольным увеличением retries; обязательные gates сохраняются.
-
-Длительный monitoring/observation и speculative reruns на GitHub-hosted Actions требуют отдельного owner approval и предварительной проверки остатка included minutes. Неизвестный остаток сообщи. Ограниченные обязательные post-checks и обоснованный retry подтверждённой transient ошибки отличаются от наблюдения без конкретной проверяемой причины.
-
-Обычный CI проверяет repository. Auto-fix commits/push и self-modifying workflows допускаются только как отдельно согласованная узкая automation с trusted trigger, минимальными permissions, allowlist изменений и защитой от циклов.
+Специализированные load/stress/soak, large-data, fault и backup/restore выполняй в изоляции по риску и согласованному scope. Для дорогой кампании установи лимиты, критерий остановки и Evidence для воспроизведения сбоя. Playwright добавляй при доказуемой пользе сверх unit/component/API. Штатный режим headless, без debug/watch и автоматического открытия отчёта. Визуальная проверка и воспроизводимые assertions подтверждают разные гарантии.
 
 ## 4. Trust boundaries и supply chain
 
-Задавай `permissions` явно: read-only/none по умолчанию, повышение только для нужного job/target. Используй short-lived credentials/OIDC, когда доступны, с ограниченной identity. Reusable workflows передавай только необходимые inputs/secrets.
+По умолчанию `permissions` read-only/none. Повышай только для нужной job/target. Используй ограниченные short-lived credentials/OIDC, когда это доступно. Передавай reusable workflows только нужные inputs/secrets. Untrusted PR/fork code не получает production secrets, write token, привилегированный persistent runner или внутренние ресурсы. Отделяй deploy runners от PR execution, учитывай изоляцию и очистку self-hosted runners.
 
-Untrusted PR/fork code не должен получать production secrets, write-capable token, privileged persistent runner или доступ к внутренним ресурсам. Для PR используй подходящую изоляцию; deploy runners отделяй от общего PR execution. На self-hosted runners учитывай очистку и возможность сохранения чужого состояния.
+`pull_request_target` и привилегированный `workflow_run` не исполняют untrusted PR code и не принимают его artifacts без проверки. PR metadata обрабатывай как данные. Проверяй формат и передавай значения через аргументы или environment вместо вставки в shell source. Фиксируй сторонние Actions и reusable workflows полным commit SHA из проверенного репозитория. Проверяй источники зависимостей, lock integrity и полномочия. Scans, SBOM, signing и attestations — по требованиям и риску.
 
-`pull_request_target` и privileged `workflow_run` не должны исполнять untrusted PR code или без проверки принимать его artifacts. PR metadata обрабатывай как данные. Не вставляй untrusted expressions в shell source; безопасно передавай аргументы/environment variables и проверяй формат.
-
-Внешние Actions/reusable workflows фиксируй полным commit SHA из проверенного repository. Проверяй источник и требуемые полномочия зависимости, lock integrity, registries и install scripts. Vulnerability/license scans, SBOM, signing и attestations применяй по требованиям и риску, без автоматического внедрения всей инфраструктуры.
-
-Cache — оптимизация, а не доверенный artifact. Учитывай OS/runtime/lockfile и trust context в ключах; privileged job не должен потреблять cache, который может отравить untrusted job. Не помещай secrets в repository, artifacts/cache/logs. При изменении runner, trigger или credential model перепроверь trust boundaries.
+Изолируй cache по trust context, ОС, runtime и lockfile. Привилегированная job не потребляет cache, доступный на запись недоверенной job. Cache не подтверждает provenance или право на reuse. Не помещай secrets в repository, artifacts, cache и logs.
 
 ## 5. Build и identity поставки
 
-Свяжи image/package/archive с source revision, build run и immutable digest/version. `latest` или branch tag без неизменяемой identity недостаточны. Для передачи между workflows проверяй repository, источник и provenance artifact по модели проекта.
-
-Production artifact должен пройти required validation в допустимом trust context. Успешный untrusted PR run сам по себе не делает artifact доверенным. Для release build после merge свяжи фактический merge SHA, применимую validation и созданный artifact. CD не должен зависеть от существования удаляемой feature/fix branch.
-
-По возможности строй один раз и продвигай тот же artifact. Если модель проекта требует пересборки, зафиксируй её, обеспечь точную source revision, воспроизводимость inputs и проверку нового artifact; не выдавай его за ранее проверенный бинарный результат. Publishing — явный разрешённый этап, а не побочный эффект tests.
+Связывай source revision, build run и неизменяемый digest или версию артефакта. При передаче между workflows сверяй repository, происхождение и identity. Production artifact проходит required validation в доверенном контуре. Успех untrusted PR сам по себе не делает его артефакт доверенным. При release build после merge свяжи артефакт с точным merge SHA и применимой validation. По возможности продвигай тот же артефакт. При пересборке проверь новый артефакт и воспроизводимость inputs. CD не зависит от удаляемой feature/fix branch. Публикация — этап согласованной поставки.
 
 ### Версии и release notes
 
-Сохраняй принятую схему версий; при её отсутствии в порученном внедрении выбери простую схему по контексту проекта, без единого обязательного формата. Свяжи версию с точным SHA/artifact; опубликованный тег не переноси на другой код. Принятую схему и порядок выпуска отражай в существующей проектной процедуре.
-
-При ведении releases обычно оформляй release после завершения applicable delivery Goal. Два основных PR не требуют двух releases; каждая промежуточная поставка сохраняет SHA/artifact независимо от наличия release notes. Отдельно поставляемое исправление опубликованной версии получает новую версию.
-
-Храни короткие release notes в GitHub Releases: существенные изменения, исправления, несовместимость и действия при обновлении — по применимости. Основу получай из PR/commits между выбранными revisions, проверяя содержание по diff. Отдельный CHANGELOG.md не обязателен. Release не подтверждает READY, успешный deployment или безопасность rollback.
-
-Не создавай отдельный PR и не повторяй CI/build/CD ради release notes. Не вводи обязательный workflow выпуска; учитывай существующие tag/release triggers, чтобы публикация не запускала лишние checks или повторную поставку. Если номер нужен в manifest приложения, обновляй его в соответствующем implementation PR.
-
-Ретроспективно оформляй только значимые версии по отдельному поручению, без переписывания истории и переноса опубликованных тегов. Помечай описание как восстановленное, различай историческую revision и время оформления; неизвестную прошлую поставку не выдавай за подтверждённую.
+Следуй принятой схеме проекта. Свяжи версию с точным SHA/артефактом и сохраняй привязку опубликованного тега. При ведении releases оформляй значимые изменения после applicable delivery Goal, для отдельно поставленного исправления назначь новую версию. Краткие notes составляй по подтверждённому diff между версиями, включая несовместимость и действия при обновлении. Ретроспективные записи — по поручению, с пометкой о восстановлении по истории. Учитывай tag/release triggers, избегай отдельного PR и повторного CI/build/CD ради notes. Release не подтверждает READY или поставку.
 
 ## 6. CD и recovery
 
-Проверь trusted trigger, expected repository/ref, exact revision/artifact, target host/account, directory, service/deployment unit и config/credential owners. Настрой обязательные preconditions, environment protections, allowed branches/tags, approvals и stop criteria. Не выбирай неизвестный target по догадке и не обходи protections.
+До изменения среды проверь trusted trigger, repository/ref, exact revision/artifact, target, service, config, полномочия, protections и preconditions. Сериализуй поставки в один target. Непосредственно перед применением проверь, что отложенная job не затрёт более новую версию. Отмена начатой миграции или поставки допустима, если она сохраняет согласованность состояния. Retry требует известной idempotency или безопасной точки продолжения.
 
-Сериализуй поставки в один target. Перед изменением окружения повторно проверяй допустимость candidate по release policy: отложенный job не должен затереть более новую поставленную версию. Одна очередь не гарантирует правильный порядок версий. Намеренный rollback выполняй по recovery procedure. Не отменяй migration/deploy, если это может оставить неконсистентный state; retry требует известной idempotency или безопасной точки продолжения.
-
-До переключения версии проверь config и stateful preconditions, изменяй только intended deployment unit. Успех CD должен зависеть от проверки фактически запущенной версии, health/readiness и необходимых прикладных smoke checks. Статус процесса или доступный endpoint не доказывают успешный бизнес-сценарий. Failed post-check останавливает дальнейшее продвижение; сохраняй Evidence и применяй согласованную recovery strategy.
-
-Для критичного риска с предусмотренным эксплуатационным сигналом укажи в существующей процедуре поставки связь проверки и сигнала с revision/artifact, владельца реакции и действие по runbook. При поэтапной поставке используй согласованные критерии продолжения, паузы и восстановления. При canary сравнивай candidate и контроль по сопоставимым условиям. Учитывай согласованное окно наблюдения, объём и состав трафика. При недостатке данных укажи ограничение Evidence и следуй проектной процедуре паузы или эскалации. Используй имеющиеся источники сигналов и предусмотренные прогоны.
-
-Для managed/serverless-платформ установи account/project, service/worker и регион по применимости, deployment version/artifact, bindings/config/secrets и способ проверки активной версии/маршрутизации. Адаптируй поставку и recovery к фактической платформе, сохраняя общие trust, stateful и post-check gates.
+Успех поставки подтверждают работающая версия, readiness и прикладной smoke по проекту. Failed post-check останавливает продвижение. Зафиксируй результат, владельца реакции и согласованное действие восстановления. Для managed платформ проверь account/project, service, bindings и фактическую маршрутизацию. При поэтапной поставке используй предусмотренные сигналы и критерии продолжения, паузы и восстановления. При canary сравни candidate и контроль на сопоставимом трафике в согласованном окне.
 
 ### VPS, Docker Compose и IaC по применимости
 
-Проверь SSH host identity, deploy directory, remote/ref/exact commit, worktree, Compose project, allowlisted services и persistent volumes. Не отключай host verification ради исправления доступа. Git-based deploy использует безопасный fast-forward либо exact revision в чистой release directory, сохраняя неизвестные изменения на host.
+Проверь SSH host identity, deploy directory, remote/ref/revision, Compose project, допустимые services и persistent volumes. Сохраняй host verification. Git-based deploy использует fast-forward либо exact revision в чистой release directory с сохранением неизвестных изменений. Разделяй доступ CI к VPS и чтение repository/artifact с VPS. Штатная поставка сохраняет volumes и исключает принудительный reset, широкую очистку и system-wide prune. Первичная настройка хоста и перенос данных требуют своего scope.
 
-`reset --hard`, broad `clean`, `docker compose down`, volume removal и system-wide prune не являются стандартной стратегией CD. Bootstrap host, users/SSH/firewall, массовые permission changes и перенос данных требуют согласованного setup/maintenance scope. Разделяй credential чтения repository/artifact с VPS и credential подключения CI к VPS.
-
-Для IaC apply подтверди target account/workspace, plan diff, revision, полномочия и изменения persistent resources. Нужны state locking и recovery procedure; защити state/plan artifacts, которые могут содержать secrets. Пересоздание или удаление ресурсов не маскируй под routine deploy.
+Для IaC подтверди account/workspace, plan diff, revision, права и влияние на persistent resources. Используй state locking и проектную recovery procedure. Защити state и plan artifacts. Пересоздание или удаление ресурса требует отдельного допуска.
 
 ## 7. Runtime configuration и stateful changes
 
-Установи canonical config owner: platform settings, secret manager, environment secrets или host files. Schema/examples содержат безопасные значения. CD сохраняет existing runtime values и не заменяет production `.env` шаблоном. Missing required value блокирует соответствующий deploy.
+Установи владельца runtime config и secrets. CD сохраняет существующие значения, включая production `.env`. Schema и examples содержат безопасные значения. Отсутствующее обязательное значение блокирует deploy. Проверяй config без раскрытия секретов. Rotation и recovery выполняй в разрешённом scope.
 
-Проверяй наличие и формат config без печати secret values, resolved secret-bearing config и authorization headers. Rotation и recovery выполняются в разрешённом scope, без скрытой смены секретов при обычной поставке.
+Классифицируй изменения БД, очередей, файловых хранилищ и volumes:
+- `NONE` — persistent schema/data сохраняются.
+- `BACKWARD_COMPATIBLE_AUTOMATED` — версионированная миграция совместима в окне rollout. Известны locking, длительность, поведение при failure/retry, необходимые backup/recovery preconditions и post-check.
+- `EXPLICITLY_GATED` — destructive, несовместимое, необратимое или privileged изменение. До зависимого этапа нужны явные scope/authorization, target, preconditions, recovery/forward-fix и stop criteria. При обязательном backup подтверди пригодность восстановления по принятой процедуре.
 
-Для DB, очередей, object/file storage, volumes и других persistent systems определи класс изменения:
-
-- `NONE` — persistent schema/data не меняются.
-- `BACKWARD_COMPATIBLE_AUTOMATED` — versioned migration совместима в rollout window; известны retry, locking, duration/failure behavior, необходимые backup/recovery preconditions и post-check.
-- `EXPLICITLY_GATED` — destructive, несовместимое, необратимое или privileged изменение; нужны явные scope/authorization, target, preconditions, recovery/forward-fix и stop criteria.
-
-Обязательный operation gate оставляет соответствующий delivery stage незавершённым до выполнения. Его не подменяет отложенное Ad-hoc тестирование. Если migration требует backup, проверь пригодность восстановления по принятой процедуре: наличия файла недостаточно. Restore, удаление volumes, перенос данных и broad cleanup не становятся разрешёнными автоматически.
-
-Automatic rollback допустим только при проверенной совместимости artifact, config и уже изменённой schema/state. Откат приложения не равен откату данных. Если безопасный rollback не определён, используй согласованный forward-fix или внешний gate; destructive recovery не импровизируй.
+Открытый stateful gate блокирует свой этап. Auto-rollback допустим при проверенной совместимости artifact/config с уже изменённой schema/state. Откат кода не восстанавливает данные. При отсутствии безопасного rollback применяй согласованный forward-fix или recovery gate. Restore, перенос данных, удаление volumes и широкую очистку выполняй только в разрешённом scope.
 
 ## 8. Records и проверка конфигурации
 
-Сохраняй первичные records независимо от сессии агента: CI run/check ID и проверяемую revision с результатами required jobs; build run и artifact identity; CD run/deployment ID, target environment, фактически запущенную revision/artifact, время, migration result и обязательные post-checks. Настрой retention/access по потребностям восстановления контекста и recovery, без secrets в artifacts. Для оптимизации отражай selection/reuse/fallback reason и существенные phase timings в существующем job summary/records, без нового monitoring workflow; сравнивай сопоставимые scopes/inputs до и после изменения.
+Храни первичные records с проверяемой revision: CI run/check ID и итоги required jobs, build run и identity артефакта, CD run/deployment ID, target, фактически запущенная версия, время, migration result и post-checks. Сохраняй selection/reuse/fallback reason и существенные timings в существующих records. Установи нужные retention/access, исключи secrets. Config подтверждает настройки, выполнение подтверждают records на нужных target и revision.
 
-Успешный CD подтверждает выполненные проверки на момент поставки. Наличие конфигурации не доказывает запуск; raw log без target/revision не заменяет Evidence. Недоступный результат остаётся неподтверждённым. Pre-merge CI не подтверждает будущую поставку.
+При настройке локально проверь затронутые trigger/revision/selection/reuse/trust/failure paths и required protections безопасным способом. Сверь неполный diff, changed inputs, отсутствие records и более новый failed run. Фиксируй ограничения. Production и destructive сценарии ради проверки конфигурации не запускай.
 
-Отдельные статусы DEPLOY/LIVE, обязательная post-merge запись delivery metadata в main и metadata-only follow-up PR не требуются. Источник результата поставки — первичные records. Не вводи automation для переписывания metadata без отдельного поручения.
+## 9. Проектная адаптация и контроль
 
-После настройки проверь синтаксис и затронутые trigger/revision/selection/reuse/trust/failure paths, required checks и protections доступным безопасным способом. Для selector/reuse проверь неизвестный impact, неполные records, изменённые inputs и более новый неуспешный run; они не должны давать ложный green. Сохрани результат и ограничения. Непроверенная гарантия не становится PASS из-за наличия YAML; production/destructive сценарий не запускай только ради проверки конфигурации.
+Используй доступные серверные защиты основной ветки и обязательные проверки. Сопоставь правила с фактическими правами обхода, событиями, условиями jobs и источником статуса. Hooks и локальные настройки используй как дополнительные проверки. Не заявляй о действии правила по одному YAML. Изменяй настройки только в порученном объёме.
 
-## 9. Проектная адаптация
+Фиксируй в существующих README/runbook команды и условия отдельных обязательных проверок до push, обычного PR-профиля, полной регрессии, условия `main` validation/reuse и поставки. Укажи проектные отличия, основания и применимые среды. Для диагностики и полной регрессии используй отдельные команды или режимы без CD. Отсутствие обязательного профиля GitHub отмечай как пробел. Недоступность LocalCI не блокирует PR. Для `Full regression` укажи назначенную ветку и запуск по явному запросу на конкретный прогон. Специализированные прогоны в расписании требуют отдельного поручения.
 
-Применяй общий flow к новым и существующим репозиториям. Адаптируй команды, окружение, выбор проверок и условия поставки к проекту в рамках этих правил. Фактические workflows/settings/scripts и runbooks — canonical источники команд и процедур. Реальные пути и навигацию держи в README. Репозиторный AGENTS.md остаётся универсальным контрактом, без проектных сведений. Согласованные исключения фиксируй в соответствующей проектной процедуре с основанием и scope.
+Для общих входов новых и обновляемых SSH-workflows используй по применимости `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` и `DEPLOY_KNOWN_HOSTS`. В README/runbook фиксируй имя, назначение, область и job-потребителя каждого входа без значений. Имена окружений отражают реальные цели поставки (`production`, `staging` по применимости).
 
-В существующем README или runbook укажи команду локального preflight, обязательные проверки перед merge, основание отдельной проверки `main` или reuse и условия выпуска и выкладки. Ссылайся на canonical команды и процедуры, чтобы обычный delivery/recovery можно было восстановить по проекту.
+Сверяй соответствие по workflows/settings/scripts и первичным records. Эталон обновляй в ближайшем согласованном PR. Если правка только документов запускает лишнюю работу, совмести её с необходимым исправлением workflow. Готовый проверенный PR ради эталона не обновляй. Для сверки используй доступные records и локальные проверки. Отдельные Actions ради документа не запускай. Исключение из safety contract требует решения владельца с правилом, причиной, scope, риском, compensating checks и stop/recovery criteria.
 
-При внедрении сначала сверь действующие workflows, защиты и доступные CI/CD records. Если схема уже соблюдается, обнови копию правил в ближайшем согласованном PR. Если синхронизация сама запускает лишние тяжёлые проверки, сборку или CD, включи её в тот же PR, что и необходимую настройку workflow. Если кандидат уже проверен и готов к merge, перенеси обновление только копии правил на следующую согласованную поставку.
+## 10. Профиль LLM Inspector
 
-До push используй существующие records и локально сверь выбор профиля для правки только инструкций, затронутого кода и неполного diff. Сохраняй действующие merge gates и требуемое проектом подтверждение exact main SHA. После подготовленного push пройди штатный CI актуальной revision. Для приёмки укажи выбранный профиль, причину выбора, обязательный результат и фактический исход после merge. Отдельные прогоны Actions только ради сверки правил не запускай.
-
-Указывай источники и время/revision проверки; неизвестное — UNSET, неприменимое — N/A с основанием. При изменении stack, settings или окружений обновляй затронутые процедуры. Сохраняй доступную версию шаблона и основания проектных отличий, не выдумывая provenance.
-
-Исключение из safety contract требует решения пользователя/уполномоченного владельца: правило, причина, scope/срок, риск, compensating checks и stop/recovery criteria. Уже разрешённое исключение действует в своих границах и не меняет универсальный шаблон. Стоимость, flaky test или ожидание доступа не разрешают обходить обязательный gate.
-
-## 10. Project CI/CD profile
-
-Профиль ниже заполнен подтверждёнными repository facts и explicit user decisions от `2026-09-02`–`2026-09-04`: LLM Inspector — Windows desktop application без runtime deployment target, поэтому server/runtime CD отключён; `GOAL-002` утвердила design stack, `GOAL-003` реализовала reproducible repository/CI foundation, а `GOAL-005` реализовала portable GitHub Releases flow. После исторических immutable `v1.0.0-rc.*` пользователь отменил отдельную maintenance line: development и release source имеют одну trusted line `main`, prerelease больше не публикуются, а первый следующий public version должен быть финальным `v1.0.0` только после обязательной validation. Фактический PR/run/artifact Evidence фиксируется в `docs/delivery-plan.md`.
+LLM Inspector поставляется как portable Windows desktop application. Ветка `main` служит источником для разработки и выпуска. Условия финального тега и проверки артефакта описаны в [процедуре выпуска](runbooks/windows-release.md). Серверный CD для проекта имеет статус N/A.
 
 ```yaml
 profile_version: 1
-status: CONFIGURED # current repository/CI profile; disabled release/CD fields are N/A
+status: CONFIGURED
 
 architecture_design:
   runtime: Go 1.27.1
@@ -182,7 +118,7 @@ architecture_design:
   state_store: SQLite WAL, local per-user, single application writer
 
 repository:
-  expected_repository: https://github.com/Just9120/llm-inspector
+  expected_repository: Just9120/llm-inspector
   production_branch: main
   release_branches: []
   release_tag_policy: exact final vMAJOR.MINOR.PATCH reachable from main; prerelease publication disabled
@@ -197,7 +133,8 @@ ci:
   test_command: go test ./... -count=1 -timeout 60s + npm --prefix frontend test
   build_command: ./scripts/build-windows.ps1 + ./eng/release/Test-ReleaseTools.ps1
   workflow_check: CI / windows-go # always-running aggregate; requires selected profile success
-  required_checks: NONE_ENFORCED # no branch protection/rulesets at 2026-09-02 checkpoint
+  project_required_check: windows-go
+  server_protection: NONE_ENFORCED # последняя сверка в локальном состоянии
   lockfile: go.mod/go.sum + frontend/package-lock.json; exact toolchain files .go-version/.node-version/.npm-version
   package_source: Go module proxy/checksum database + registry.npmjs.org locked package integrity
   untrusted_pr_policy: contents:read; no secrets, environments, write token, privileged runner or deploy
@@ -219,7 +156,6 @@ windows_release:
   approved_target: portable unsigned self-contained single-file win-x64 executable
   validated_build_unit: exact hashed self-contained win-x64 publish output
   version_boundary: one main line; product remains v1.0 before publication; first stable tag is v1.0.0, then development advances to v1.1
-  historical_candidates: v1.0.0-rc.1 failed publication; v1.0.0-rc.2 was rejected; v1.0.0-rc.3 remains immutable historical prerelease evidence
   trusted_trigger: exact final SemVer tag reachable from main after required validation; prerelease tags fail closed
   signing_identity: N/A # unsigned portable channel; trusted signing belongs to separate Store/MSIX backlog
   distribution_channel: GitHub Releases
@@ -247,7 +183,7 @@ deployment:
 
 credentials:
   model: N/A # CD credentials; application/runtime secrets are a separate future design concern
-  runtime_config_owner: N/A # no runtime config implemented in foundation
+  runtime_config_owner: local user # server CD config N/A
   required_secret_names: N/A # CD secret names only
 
 stateful:
@@ -266,58 +202,39 @@ metadata_sync:
   loop_protection: N/A
 ```
 
-`status: CONFIGURED` допустим только после того, как все применимые поля перестали быть `UNSET` и были сверены с repository/settings или safe diagnostics. Для `cd_enabled: false` CD-only поля должны быть `N/A`, а не фиктивно заполнены.
+### GitHub Actions и обязательные проверки
 
-Profile может быть вынесен в отдельный canonical file, но не дублируется в competing sources.
+- [CI](../.github/workflows/ci.yml) выбирает профиль по полному diff на проверенных base и head. Профиль `instructions` применяется к `AGENTS.md` и `docs/ci-cd-rules.md`. Добавление `.github/workflows/ci.yml` выбирает `pipeline` с Go contract tests. Остальные пути, включая README, код и входы сборки, выбирают `windows` с pinned Go/Node/npm, WebView2, сборкой, native smoke и проверкой release package.
+- Пустой, неполный или неподтверждённый diff выбирает `windows`. Selector учитывает обе стороны переименования. Итоговый `CI / windows-go` требует успешного preflight и применимых jobs. Пропуск Windows job допустим для `instructions` и `pipeline` при успешных проверках. Неизвестный профиль, сбой или отмена оставляют gate открытым.
+- Проверка `windows-go` обязательна перед merge по правилам проекта. Серверные protections/rulesets проверяй отдельно по GitHub. Primary CI/PR records привязывай к фактической ревизии. Открытые обязательства и checkpoint веди в локальном хранилище по [README](../README.md#рабочее-состояние).
+- Windows Home/Pro exact-artifact, E12 performance и B02 encrypted two-host LIVE остаются обязательными по [Project Spec](project-spec.md), [Windows validation](runbooks/windows-validation.md) и [secure remote access](runbooks/secure-remote-access.md). Для выпуска нужен exact validated artifact и финальный tag по [release workflow](../.github/workflows/release.yml).
+- Полная регрессия выполняется только по явному запросу на конкретный прогон и SHA ветки `main`. Самостоятельный профиль Full regression пока не выделен. Специализированная диагностика и полная регрессия имеют отдельный scope и не запускают CD.
 
----
+### Локальная проверка перед push
 
-### Применимость и сохранённые гарантии LLM Inspector
-
-Сверка шаблонов: 2026-11-23; Drive file IDs `1mq36WrP2tWNjDt7pint76S_mF--JAUUf` (редакция 19:21 МСК, raw 30 175 bytes, SHA-256 `956f4f8d1e097c6dccf2295376eeb52fcd7268e64888e8033aac15d8dfd80e5f`) и `17x73acxyIs4TTdLe1BiZWj6wVItmEw3B` (modified 20:15:55Z, raw 43 046 bytes). CRLF/LF нормализованы. База проекта: `77a30342b182fa63686d09d327ed708c232b49ce`. Владелец разрешил в PR #45 синхронизацию инструкций и внедрение выбора профиля CI; это не изменение продукта, release gates или CD.
-
-- Canonical продуктовый контракт — [project-spec.md](project-spec.md); execution state — [delivery-plan.md](delivery-plan.md), первичные PR/CI records и решения владельца. Upstream/архив не расширяют scope и не авторизуют реализацию. Задача синхронизации правил не меняет продуктовые AC, readiness или обязательное Evidence.
-- Обязательные exact-artifact Windows Home/Pro release проверки, E12 measurements и B02 encrypted two-host LIVE из product contract не являются необязательным Ad-hoc. Их отсутствие нельзя превратить в PASS, READY или N/A обновлением общих правил. Release gates и ограничения [Windows release](runbooks/windows-release.md), [Windows validation](runbooks/windows-validation.md), [secure remote access](runbooks/secure-remote-access.md) сохраняются.
-- Переносимые selection/docs/policy/aggregate jobs используют Linux. Native Windows/Wails/WebView2 smoke, process/DPAPI/tray и сборка `windows/amd64` остаются на Windows в job `go-validation`. Его команды, toolchain pins и проверки не сокращены.
-- Фактические workflows: [CI](../.github/workflows/ci.yml), [release](../.github/workflows/release.yml). На 2026-11-23 main protected=false, rulesets=[]; `windows-go` всё равно REQUIRED перед merge. Теперь это always-running aggregate: требует успешного preflight и успешного Windows job для профиля `windows`; skip Windows допустим только при успешном `instructions` или `pipeline`. Failure/cancelled/skipped preflight и неизвестный профиль не дают green.
-- Canonical команды и prerequisites — [README](../README.md), [build script](../scripts/build-windows.ps1), [release checks](../eng/release/Test-ReleaseTools.ps1). Сохраняются exact pins, `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly`, locked npm install, локальный pinned Wails CLI, `CGO_ENABLED=0` и installed WebView2 без автоматической загрузки.
-- Перед push REQUIRED весь локально воспроизводимый выбранный профиль на точных base/head и чистом кандидате. Общий selector/проверки находятся в отмеченном блоке `LOCAL PREFLIGHT` workflow; локальная команда ниже исполняет тот же код. Полный проверенный diff только `AGENTS.md`/`docs/ci-cd-rules.md` выбирает `instructions`: UTF-8, размер AGENTS ≤30 KiB, fences, относительные ссылки, diff whitespace и регрессии selector/gate. Эти файлы не потребляются launcher/build/release, что проверено поиском callers. Изменения самого `.github/workflows/ci.yml` вместе с этими инструкциями выбирают `pipeline`: те же проверки плюс существующие `go test ./internal/domain -count=1 -timeout 60s` (CI/release/build trust contracts) и self-review workflow. Другие paths, включая scripts, pins, frontend, release workflow, README и код, выбирают `windows`: исходные `./scripts/build-windows.ps1` → `./eng/release/Test-ReleaseTools.ps1` на Windows x64 с pinned Go/Node/npm и installed WebView2. Неполный/пустой diff, неизвестные SHA или несоответствие checkout выбирают `windows`, не лёгкий профиль. Rename учитывает оба пути через `--no-renames`; удаления обязательных документов завершаются ошибкой. Перед merge нужен CI актуального SHA, прежний green его не заменяет.
-- Полная регрессия main — только по отдельному поручению на exact main SHA, по умолчанию локально. Запуск у CI-провайдера требует отдельного выбора/согласования; автоматический PR CI не является таким отдельным запуском. Самостоятельный полный профиль/режим регрессии сейчас не выделен: это gap, не разрешение запускать полный регресс в задаче синхронизации.
-- Серверный CD отключён, final release/WinGet требуют отдельного разрешения и всех обязательных release gates. Изменения инструкций/selection CI не требуют build artifact, deployment или ручного запуска Actions. Никаких новых tokens, permissions, protections, runners или metadata writers.
-- Существующий профиль выше сохранён как проектная адаптация с сохранением обязательных гарантий; его исторические поля не означают свежую runtime/billing проверку. Primary CI/PR records подтверждают поставку; pre-merge checkpoint допустим, metadata-only follow-up PR не нужен. Датированный checkpoint GOAL-007 не возобновляет остановленную владельцем работу автоматически.
-
-### Локальный preflight текущего CI
-
-Из чистого checkout точного кандидата задайте проверенный base SHA (для PR — актуальный base, для main push — previous SHA), затем выполните общий блок selector. Python 3 — prerequisite переносимой проверки; для `pipeline` нужен pinned Go, для `windows` — Windows prerequisites из [README](../README.md). CI проверяет PR merge checkout или exact main SHA; неизвестный/недоступный diff расширяет профиль. Hosted orchestration, triggers/permissions и GitHub review/protections — CI-only.
+Для обычного PR выбери минимальный достаточный набор проверок по изменениям и рискам. Зафиксируй отдельные REQUIRED до push. Для инструкций и изменений selector выполни переносимый preflight на точном кандидате. Python 3 и Git нужны из чистого checkout с доступной историей base/head. Подставь проверенный SHA базы. Сводка команды показывает профиль GitHub Actions и результат переносимых проверок.
 
 ```powershell
-$env:BASE_SHA = '<verified-base-sha>'
-$env:HEAD_SHA = (git rev-parse HEAD).Trim()
-$workflow = Get-Content .github/workflows/ci.yml -Raw
-$block = [regex]::Match($workflow, '(?ms)^          # BEGIN LOCAL PREFLIGHT\r?\n(.*?)^          # END LOCAL PREFLIGHT').Groups[1].Value
-if (-not $block) { throw 'Shared preflight block missing' }
-$script = [regex]::Replace($block, '(?m)^          ', '')
-$env:GITHUB_OUTPUT = Join-Path $env:TEMP ('llmi-profile-' + [guid]::NewGuid() + '.txt')
+$llmiBase = $env:BASE_SHA
+$llmiHead = $env:HEAD_SHA
+$llmiOutput = $env:GITHUB_OUTPUT
 try {
+    $env:BASE_SHA = '<verified-base-sha>'
+    $env:HEAD_SHA = (git rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve candidate HEAD.' }
+    $env:GITHUB_OUTPUT = $null
+    $workflow = Get-Content -LiteralPath .github/workflows/ci.yml -Raw
+    $block = [regex]::Match($workflow, '(?ms)^          # BEGIN LOCAL PREFLIGHT\r?\n(.*?)^          # END LOCAL PREFLIGHT').Groups[1].Value
+    if (-not $block) { throw 'Shared preflight block missing.' }
+    $script = [regex]::Replace($block, '(?m)^          ', '')
     python -c $script
-    if ($LASTEXITCODE -ne 0) { throw 'Preflight failed' }
-    $profile = (Get-Content $env:GITHUB_OUTPUT | Where-Object { $_ -like 'profile=*' }) -replace '^profile=', ''
-    $env:GOTOOLCHAIN = 'local'
-    $env:GOFLAGS = '-mod=readonly'
-    if ($profile -eq 'pipeline') {
-        if ((go env GOVERSION) -ne ('go' + (Get-Content .go-version -Raw).Trim())) { throw 'Go pin mismatch' }
-        go test ./internal/domain -count=1 -timeout 60s
-        if ($LASTEXITCODE -ne 0) { throw 'Pipeline contracts failed' }
-    } elseif ($profile -eq 'windows') {
-        ./scripts/build-windows.ps1
-        ./eng/release/Test-ReleaseTools.ps1
-    } elseif ($profile -ne 'instructions') { throw 'Unknown profile' }
-} finally {
-    Remove-Item -LiteralPath $env:GITHUB_OUTPUT -ErrorAction SilentlyContinue
-    Remove-Item Env:GITHUB_OUTPUT
+    if ($LASTEXITCODE -ne 0) { throw 'Preflight failed.' }
+}
+finally {
+    $env:BASE_SHA = $llmiBase
+    $env:HEAD_SHA = $llmiHead
+    $env:GITHUB_OUTPUT = $llmiOutput
 }
 ```
 
-До push дополнительно обязательны scoped self-review, сверка YAML/профилей с diff и неизменности Windows build/smoke/release commands. До merge — `windows-go` на актуальной revision; main push выполняет тот же selector на фактическом merge SHA. Отдельный полный main regression и release/CD не запускаются автоматически.
-
-Checkpoint PR #45: исходный широкий локальный профиль на `f76c03b` останавливался на Go `TempDir RemoveAll cleanup: directory is not empty`; причина не установлена, исправление не заявлено. Сохранённое Evidence: два прогона, повтор пяти затронутых tests (count=3), synthetic file cleanup 100/100 PASS. Для текущих изменений инструкций/workflow consumer analysis выбирает `pipeline`, поэтому native DB/runtime tests неприменимы. При следующем изменении кода/сборки Windows профиль остаётся обязательным; повторный сбой нужно диагностировать, а не обходить. Финальный результат поставки подтверждают primary records PR #45.
+Выбор `windows` в переносимой сводке задаёт hosted-профиль. Локально запускай команды из [README](../README.md#для-разработки-и-локальной-проверки) только по влиянию изменений и отдельным REQUIRED. Для изменений CI-контракта используй `go test ./internal/domain -count=1 -timeout 60s` с закреплённой версией Go. При изменении входов выпуска проверь [release tooling](../eng/release/Test-ReleaseTools.ps1). Успешный переносимый preflight подтверждает его собственные проверки. Результат hosted job и Windows runtime подтверждай на соответствующих этапах.

@@ -24,7 +24,7 @@ Remote backend задаётся только explicit option `--remote-backend-u
 - Funnel не настроен для выбранного HTTPS port. Public Internet exposure запрещён даже при наличии application token.
 - Token не копируется в repository, issue/PR, логи, shell transcript или documentation.
 
-Актуальный Tailscale contract: [Serve делится сервисом только внутри tailnet, применяет ACL и добавляет identity headers](https://tailscale.com/docs/features/tailscale-serve); [CLI reference описывает `--bg`, HTTPS default, status и disable](https://tailscale.com/docs/reference/tailscale-cli/serve). Funnel является отдельным public-Internet механизмом и в этом runbook не используется.
+Tailscale Serve ограничивает доступ своим tailnet, применяет ACL и добавляет identity headers. Для `--bg`, HTTPS, статуса и отключения используй справку `tailscale serve`. Funnel публикует сервис в Internet и в этом сценарии запрещён.
 
 ## 3. Включение Inspector ingress
 
@@ -50,7 +50,7 @@ Expected state:
 
 ## 4. Настройка LibreChat на VPS
 
-LibreChat поддерживает OpenAI-compatible custom endpoints: `baseURL` задаётся в `librechat.yaml`, а secret рекомендуется брать из environment variable, не хранить прямо в YAML ([официальная инструкция](https://www.librechat.ai/docs/quick_start/custom_endpoints), [описание `baseURL`](https://www.librechat.ai/docs/configuration/librechat_yaml/object_structure/custom_endpoint)).
+LibreChat поддерживает OpenAI-compatible custom endpoints. Укажи `baseURL` в `librechat.yaml` и передай secret через environment variable.
 
 На VPS сохраните token как secret environment value `LLM_INSPECTOR_TOKEN`. Не коммитьте реальное значение. Пример `librechat.yaml`:
 

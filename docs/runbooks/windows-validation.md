@@ -1,6 +1,6 @@
 # Windows validation: подготовка Evidence
 
-Это рабочая процедура GOAL-007, не новый product contract. Обязательные AC, reference, бюджеты и длительности находятся в [project-spec §3.1](../project-spec.md#31-утверждённые-performance-profiles); текущие результаты и blockers — в [delivery-plan](../delivery-plan.md). Final tag/release/WinGet не создаются этой процедурой.
+Runbook описывает Windows-проверки и подготовку Evidence. Обязательные AC, reference, бюджеты и длительности заданы в [Project Spec §3.1](../project-spec.md#31-утверждённые-performance-profiles). Результаты и открытые проверки фиксируй в [локальном состоянии](../../README.md#рабочее-состояние).
 
 ## Границы проверки
 
@@ -8,7 +8,7 @@
 - Не закрывать чужие apps/backend, не менять privacy/remote settings, не очищать user history и не устанавливать runtime/model скрыто. Изменяющие state ручные сценарии выполняются отдельно, с известными target и подтверждением.
 - Для проверки GUI нужно разрешённое управление интерфейсом; Escape/остановка пользователем прекращает UI automation. Read-only счётчики не возобновляют UI walkthrough.
 - Заранее определить foreign-load/OS-update/antivirus/thermal contamination signals. Нельзя исключать неудачный run после просмотра результатов без такого основания.
-- Отчёты сохраняются в новом локальном файле под ignored `artifacts/`. Не публиковать raw environment, command lines, user content, secrets или полный пользовательский путь. Sanitized checkpoint содержит hash, время, охват и ограничения.
+- Промежуточный capture сохраняется в новом локальном файле под ignored `artifacts/`. Нужное для продолжения Evidence сохраняй в локальном `audits/` по README. Не публиковать raw environment, command lines, user content, secrets или полный пользовательский путь. Sanitized checkpoint содержит hash, время, охват и ограничения.
 
 ## Read-only process-tree capture
 
@@ -55,7 +55,7 @@ if ($captureExit -ne 0) { throw "Capture did not complete successfully (exit $ca
 | Live / retained | Число живых / всех обнаруженных процессов; handles завершившихся children удерживаются, чтобы сохранить terminal CPU/I/O |
 | UTC / elapsed / probe | Время наблюдения, monotonic elapsed и длительность probe; нужны для выявления gaps/observer overhead |
 
-Семантика Windows: [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes), [PROCESS_MEMORY_COUNTERS_EX](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex), [IO_COUNTERS](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-io_counters). Working set не заменяет private commit, generic I/O не заменяет физический диск.
+Семантику счётчиков задают Windows API `GetProcessTimes`, `PROCESS_MEMORY_COUNTERS_EX` и `IO_COUNTERS`. Working set не заменяет private commit. Generic I/O не заменяет измерение физического диска.
 
 Snapshot discovery может пропустить child, который появился и завершился между probes. Полный process-tree охват требует отдельного event-level Evidence. Slow probe/scheduling может пропустить tick: `observed_samples_valid` не доказывает отсутствие gaps или выполнение canonical duration. Raw timestamps сохраняются; unavailable/reset/error не превращаются в нулевой успешный показатель. Collector не измеряет GPU/VRAM, disk-only attribution, wakeups, paired throughput или contamination.
 

@@ -1,6 +1,6 @@
 # Архитектура LLM Inspector
 
-> Актуальный Go runtime, GOAL-006. Дата сверки: 2026-09-05; code `49d1e9aaf48c8b6780803dcc115100e3a2a5b5f7`, [main CI SUCCESS](https://github.com/Just9120/llm-inspector/actions/runs/33975817279).
+> Архитектура текущей Go-сборки. Исходная проверка на `49d1e9a` подтверждена CI `33975817279`.
 > Фактическая карта, не замена canonical product contract или TEST/CI/LIVE Evidence.
 
 ## Стек и границы
@@ -88,4 +88,4 @@ CI `windows-go` работает на ephemeral `windows-2025` с read-only toke
 - Локальные root/clean checkout дали одинаковый executable hash, но hosted CI hash отличается. Cross-host byte identity не доказана; manual/release Evidence нельзя переносить между hashes. Exact candidate gate остаётся открытым до публикации.
 - Автоматический post-deploy metadata writer отсутствует, CD выключен. Для GOAL-006 owner отдельно разрешил этот документационный closeout PR и terminal-комментарий в PR #39 с actual final SHA/CI/cleanup. Это разовое разрешение, не общий metadata write mechanism и не обход protections.
 
-Canonical scope и readiness — [project-spec](project-spec.md); current execution — [delivery-plan](delivery-plan.md); закрытая история — [archive](delivery-plan-archive.md).
+Действующие требования описаны в [Project Spec](project-spec.md). Размещение бэклога, результатов проверок и рабочего состояния указано в [README](../README.md#рабочее-состояние).
