@@ -35,7 +35,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # BEGIN LOCAL PREFLIGHT
-          import os, pathlib, re, subprocess, json, contextlib, io, textwrap
+          import os, pathlib, re, subprocess, json, contextlib, io, sys, textwrap
 
           def git(*args):
               return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL).decode("utf-8")
@@ -81,6 +81,27 @@ jobs:
                       except SystemExit:
                           passed = False
                       assert passed == ((profile, preflight, windows) in successes)
+
+          regression = pathlib.Path('.github/workflows/full-regression.yml').read_text(encoding='utf-8')
+          revision_gate = re.search(r'(?ms)^          # BEGIN REGRESSION REVISION GATE\n(.*?)^          # END REGRESSION REVISION GATE', regression)
+          if not revision_gate:
+              raise ValueError('Full regression revision gate code missing')
+          sha = 'a' * 40
+          for event, ref, expected_sha, actual_sha, succeeds in [
+              ('workflow_dispatch', 'refs/heads/main', sha, sha, True),
+              ('workflow_dispatch', 'refs/heads/main', 'b' * 40, sha, False),
+              ('workflow_dispatch', 'refs/heads/main', '', sha, False),
+              ('workflow_dispatch', 'refs/heads/main', sha[:7], sha, False),
+              ('workflow_dispatch', 'refs/heads/main', sha.upper(), sha, False),
+              ('workflow_dispatch', 'refs/heads/main', sha, '', False),
+              ('workflow_dispatch', 'refs/heads/feature', sha, sha, False),
+              ('workflow_dispatch', 'refs/tags/main', sha, sha, False),
+              ('push', 'refs/heads/main', sha, sha, False),
+          ]:
+              env = dict(os.environ, GITHUB_EVENT_NAME=event, GITHUB_REF=ref, EXPECTED_SHA=expected_sha, GITHUB_SHA=actual_sha)
+              result = subprocess.run([sys.executable, '-c', textwrap.dedent(revision_gate.group(1))], env=env, capture_output=True)
+              if (result.returncode == 0) != succeeds:
+                  raise ValueError(f'Unexpected regression gate result: {event}, {ref}, {expected_sha!r}, {actual_sha!r}: {result.stderr!r}')
 
           base, head = os.environ.get("BASE_SHA", ""), os.environ.get("HEAD_SHA", "")
           paths, complete = [], False

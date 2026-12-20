@@ -79,6 +79,8 @@ npm --prefix frontend test
 
 [CI](.github/workflows/ci.yml) выбирает профиль и выставляет обязательный `windows-go`. Нативный профиль использует отдельный Windows runner с read-only token и SHA-pinned Actions. [Release workflow](.github/workflows/release.yml) привязан к финальному тегу. Серверный CD отключён.
 
+Для отдельно поручённого прогона открой [Full regression](.github/workflows/full-regression.yml) в GitHub Actions, выбери `Run workflow` на ветке `main` и введи полный SHA коммита в `expected_sha`. Перед Windows-проверками workflow отклоняет несовпадение ветки или SHA. Сверь `head_sha` прогона с поручением. Автоматизированный набор включает Go, frontend, сборку, нативный smoke и локальные проверки упаковки. Прогон не публикует релиз и не запускает CD.
+
 ## Данные и ограничения
 
 Данные находятся в `%LOCALAPPDATA%\LLM Inspector\`: `data\inspector.db` (SQLite WAL schema v5), `settings.json` (совместимые v1/v2), `remote-access.json` (только DPAPI ciphertext). Существующая C# history/settings читаются без потери committed записей. Corrupt/newer schema не пересоздаётся автоматически.

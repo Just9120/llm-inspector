@@ -4,7 +4,7 @@
 
 ## 1. Границы CI, CD и окружений
 
-Три штатных профиля GitHub Actions — `CI`, `Deploy` и `Full regression`. Для проектов без deployment применимость `Deploy` определяется scope и контрактом проекта.
+Три штатных профиля GitHub Actions — `CI` (`ci.yml`), `Deploy` (`deploy.yml`) при наличии поставки и `Full regression` (`full-regression.yml`). Сохраняй согласованные проектные исключения.
 
 1. **До push.** Локально выполни минимальный набор тестов по затронутому поведению и рискам. На точном кандидате закрой отдельные REQUIRED до отправки. При отсутствии исполнителя обязательный этап остаётся заблокированным. Подтверждённую ошибку проекта исправь и перепроверь в той же ветке. Для обычного PR не проверяй готовность LocalCI и не запускай его. Общий LocalCI используй только по явному запросу владельца на конкретную полную регрессию или специальную диагностику.
 2. **CI в GitHub Actions.** После первого разрешённого push сразу открой PR Ready for review. При открытии и обновлении PR выполняй штатные базовые проверки и тесты затронутого поведения. Сверь фактический SHA кандидата с моделью проекта, включая merge candidate при её применении. Дождись required checks и применимого review. Исправления до merge отправляй в ту же ветку одним push за цикл. Не обходи protections.
@@ -65,6 +65,8 @@
 
 До изменения среды проверь trusted trigger, repository/ref, exact revision/artifact, target, service, config, полномочия, protections и preconditions. Сериализуй поставки в один target. Непосредственно перед применением проверь, что отложенная job не затрёт более новую версию. Отмена начатой миграции или поставки допустима, если она сохраняет согласованность состояния. Retry требует известной idempotency или безопасной точки продолжения.
 
+До поставки оцени пиковую потребность в месте для копий, временных данных и артефактов. Определи сроки хранения и порядок очистки. После успешной проверки поставки освободи только свои временные ресурсы по согласованной политике. Сохрани необходимые для восстановления данные.
+
 Успех поставки подтверждают работающая версия, readiness и прикладной smoke по проекту. Failed post-check останавливает продвижение. Зафиксируй результат, владельца реакции и согласованное действие восстановления. Для managed платформ проверь account/project, service, bindings и фактическую маршрутизацию. При поэтапной поставке используй предусмотренные сигналы и критерии продолжения, паузы и восстановления. При canary сравни candidate и контроль на сопоставимом трафике в согласованном окне.
 
 ### VPS, Docker Compose и IaC по применимости
@@ -82,6 +84,8 @@
 - `BACKWARD_COMPATIBLE_AUTOMATED` — версионированная миграция совместима в окне rollout. Известны locking, длительность, поведение при failure/retry, необходимые backup/recovery preconditions и post-check.
 - `EXPLICITLY_GATED` — destructive, несовместимое, необратимое или privileged изменение. До зависимого этапа нужны явные scope/authorization, target, preconditions, recovery/forward-fix и stop criteria. При обязательном backup подтверди пригодность восстановления по принятой процедуре.
 
+По риску изменения определи, нужна ли отдельная копия. При необходимости подготовь её и проверь возможность восстановления по процедуре проекта независимо от плановых бэкапов. После смены идентификатора БД проверь привязки зависимых сервисов и заданий резервирования. Не переназначай их без разрешения.
+
 Открытый stateful gate блокирует свой этап. Auto-rollback допустим при проверенной совместимости artifact/config с уже изменённой schema/state. Откат кода не восстанавливает данные. При отсутствии безопасного rollback применяй согласованный forward-fix или recovery gate. Restore, перенос данных, удаление volumes и широкую очистку выполняй только в разрешённом scope.
 
 ## 8. Records и проверка конфигурации
@@ -96,7 +100,9 @@
 
 Фиксируй в существующих README/runbook команды и условия отдельных обязательных проверок до push, обычного PR-профиля, полной регрессии, условия `main` validation/reuse и поставки. Укажи проектные отличия, основания и применимые среды. Для диагностики и полной регрессии используй отдельные команды или режимы без CD. Отсутствие обязательного профиля GitHub отмечай как пробел. Недоступность LocalCI не блокирует PR. Для `Full regression` укажи назначенную ветку и запуск по явному запросу на конкретный прогон. Специализированные прогоны в расписании требуют отдельного поручения.
 
-Для общих входов новых и обновляемых SSH-workflows используй по применимости `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` и `DEPLOY_KNOWN_HOSTS`. В README/runbook фиксируй имя, назначение, область и job-потребителя каждого входа без значений. Имена окружений отражают реальные цели поставки (`production`, `staging` по применимости).
+При унификации проверь привязки по имени и пути, `workflow_run`, reusable workflows, required checks и защиты ветки. Сохрани необходимые вспомогательные процессы и gates. До снятия старых привязок подтверди работу новых. Запись в Actions без файла на основной ветке сама по себе не доказывает ненужность процесса.
+
+Для новых и обновляемых workflows используй по применимости `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_PORT`, `DEPLOY_PATH` для SSH, `API_BASE_URL` для базового URL API и обязательный `expected_sha` для ручной полной регрессии. Разделяй настройки и права разных целей поставки. Имена окружений отражают реальные цели (`production`, `staging`). В README/runbook укажи назначение, область и job-потребителя каждого входа без значений.
 
 Сверяй соответствие по workflows/settings/scripts и первичным records. Эталон обновляй в ближайшем согласованном PR. Если правка только документов запускает лишнюю работу, совмести её с необходимым исправлением workflow. Готовый проверенный PR ради эталона не обновляй. Для сверки используй доступные records и локальные проверки. Отдельные Actions ради документа не запускай. Исключение из safety contract требует решения владельца с правилом, причиной, scope, риском, compensating checks и stop/recovery criteria.
 
@@ -142,6 +148,14 @@ ci:
   concurrency: per workflow and PR/ref; stale runs cancel safely
   timeout_minutes: 20
   usage: standard runner in public repository; no billable Actions minutes
+
+full_regression:
+  workflow: .github/workflows/full-regression.yml
+  event: workflow_dispatch on refs/heads/main on explicit request
+  required_input: expected_sha # exact 40-character lowercase commit SHA
+  revision_gate: verify main and github.sha before Windows checks
+  runner: windows-2025 x64
+  publication: disabled
 
 artifacts:
   enabled: false
@@ -208,7 +222,7 @@ metadata_sync:
 - Пустой, неполный или неподтверждённый diff выбирает `windows`. Selector учитывает обе стороны переименования. Итоговый `CI / windows-go` требует успешного preflight и применимых jobs. Пропуск Windows job допустим для `instructions` и `pipeline` при успешных проверках. Неизвестный профиль, сбой или отмена оставляют gate открытым.
 - Проверка `windows-go` обязательна перед merge по правилам проекта. Серверные protections/rulesets проверяй отдельно по GitHub. Primary CI/PR records привязывай к фактической ревизии. Открытые обязательства и checkpoint веди в локальном хранилище по [README](../README.md#рабочее-состояние).
 - Windows Home/Pro exact-artifact, E12 performance и B02 encrypted two-host LIVE остаются обязательными по [Project Spec](project-spec.md), [Windows validation](runbooks/windows-validation.md) и [secure remote access](runbooks/secure-remote-access.md). Для выпуска нужен exact validated artifact и финальный tag по [release workflow](../.github/workflows/release.yml).
-- Полная регрессия выполняется только по явному запросу на конкретный прогон и SHA ветки `main`. Самостоятельный профиль Full regression пока не выделен. Специализированная диагностика и полная регрессия имеют отдельный scope и не запускают CD.
+- [Full regression](../.github/workflows/full-regression.yml) запускается вручную по явному запросу на конкретный прогон. Укажи ветку `main` и полный SHA в `expected_sha`. До Windows-проверок workflow сверяет событие, ref и SHA. При подтверждении запуска сопоставь `head_sha` в GitHub с заказанным SHA. Профиль выполняет автоматизированную Go/frontend-регрессию, сборку, нативный smoke и локальные проверки release packaging. Публикация и CD отключены. Ручные release и LIVE gates подтверждаются отдельно.
 
 ### Локальная проверка перед push
 
