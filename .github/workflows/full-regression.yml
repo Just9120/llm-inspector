@@ -1,0 +1,82 @@
+name: Full regression
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full lowercase 40-character commit SHA of main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-revision:
+    name: Verify requested main revision
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require a manual run for the exact main SHA
+        shell: python3 {0}
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          # BEGIN REGRESSION REVISION GATE
+          import os
+          import re
+
+          if os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
+              raise SystemExit('Full regression requires a manual run on main.')
+          expected_sha = os.environ.get('EXPECTED_SHA', '')
+          if not re.fullmatch(r'[0-9a-f]{40}', expected_sha):
+              raise SystemExit('expected_sha must be a full lowercase commit SHA.')
+          if expected_sha != os.environ.get('GITHUB_SHA'):
+              raise SystemExit('The dispatched main SHA does not match expected_sha.')
+          print(f'Verified main revision: {expected_sha}')
+          # END REGRESSION REVISION GATE
+
+  windows-regression:
+    name: Windows automated regression
+    needs: verify-revision
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: local
+      GOFLAGS: -mod=readonly
+    steps:
+      - name: Checkout verified revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install pinned Go toolchain
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: .go-version
+          cache: false
+
+      - name: Install pinned Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install pinned npm on ephemeral runner
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath .npm-version -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid npm pin.' }
+          npm install --global "npm@$version" --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate Go, frontend and exact Windows executable
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+
+      - name: Validate local release packaging without publishing
+        shell: pwsh
+        run: ./eng/release/Test-ReleaseTools.ps1
