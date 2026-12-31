@@ -54,7 +54,7 @@ Remote ingress включается в настройках только пос�
 
 ### Для разработки и локальной проверки
 
-Для обычного PR выполни локально минимальные проверки по изменению и риску и отдельные REQUIRED до push. Для документации и CI используй [переносимый preflight](docs/ci-cd-rules.md#локальная-проверка-перед-push). Штатный CI выполняется в GitHub Actions. Общий LocalCI применяется по явному запросу на конкретную полную регрессию или специальную диагностику.
+До push сверь diff и затронутые контракты по [CI/CD Rules, §1](docs/ci-cd-rules.md#1-штатная-разработка-и-поставка). Выбери проверки по риску и [профилю проекта](#проверки-и-поставка). Обычный PR проходит через GitHub Actions. Общий LocalCI доступен по отдельному поручению для полной регрессии или диагностики.
 
 Для полной Windows-сборки нужны Windows x64, PowerShell 7, WebView2 и exact toolchains из `.go-version`, `.node-version`, `.npm-version`: Go `1.27.1`, Node.js `22.23.1`, npm `12.0.2`. Команды выполняются из root:
 
@@ -77,13 +77,54 @@ npm --prefix frontend test
 
 Перед full build остановите preview из того же checkout: native frontend dependencies могут быть заблокированы работающим Vite. `artifacts/`, `build/bin/`, `frontend/node_modules/`, `frontend/dist/` и Wails bindings — generated/ignored output, не source.
 
-[CI](.github/workflows/ci.yml) выбирает профиль и выставляет обязательный `windows-go`. Нативный профиль использует отдельный Windows runner с read-only token и SHA-pinned Actions. [Release workflow](.github/workflows/release.yml) привязан к финальному тегу. Серверный CD отключён.
+### Проверки и поставка
 
-Для отдельно поручённого прогона открой [Full regression](.github/workflows/full-regression.yml) в GitHub Actions, выбери `Run workflow` на ветке `main` и введи полный SHA коммита в `expected_sha`. Перед Windows-проверками workflow отклоняет несовпадение ветки или SHA. Сверь `head_sha` прогона с поручением. Автоматизированный набор включает Go, frontend, сборку, нативный smoke и локальные проверки упаковки. Прогон не публикует релиз и не запускает CD.
+Для изменений инструкций или выбора проверок до push выполни переносимый preflight. Он проверяет ссылки, выбор профиля и условия успеха CI и допуска к регрессии. Для изменений CI-контракта проверь также права и привязки команд через `go test ./internal/domain -count=1 -timeout 60s` на закреплённом Go. При изменении входов упаковки проверь [release tooling](eng/release/Test-ReleaseTools.ps1).
+
+Запусти из чистого checkout кандидата с Python 3 и историей Git, подставив проверенный SHA базы.
+
+```powershell
+$llmiBase = $env:BASE_SHA
+$llmiHead = $env:HEAD_SHA
+$llmiOutput = $env:GITHUB_OUTPUT
+try {
+    $env:BASE_SHA = '<verified-base-sha>'
+    $env:HEAD_SHA = (git rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve candidate HEAD.' }
+    $env:GITHUB_OUTPUT = $null
+    $workflow = Get-Content -LiteralPath .github/workflows/ci.yml -Raw
+    $block = [regex]::Match($workflow, '(?ms)^          # BEGIN LOCAL PREFLIGHT\r?\n(.*?)^          # END LOCAL PREFLIGHT').Groups[1].Value
+    if (-not $block) { throw 'Shared preflight block missing.' }
+    $script = [regex]::Replace($block, '(?m)^          ', '')
+    python -c $script
+    if ($LASTEXITCODE -ne 0) { throw 'Preflight failed.' }
+}
+finally {
+    $env:BASE_SHA = $llmiBase
+    $env:HEAD_SHA = $llmiHead
+    $env:GITHUB_OUTPUT = $llmiOutput
+}
+```
+
+[CI](.github/workflows/ci.yml) проверяет тестовое слияние PR с актуальной базой и отдельно каждый push в `main`. Используй результат для точного SHA. Для новой сборки на другом runner идентичность окружения и артефакта не гарантирована, поэтому проверки на `main` выполняются заново. Устаревшие запуски того же PR или ref отменяются.
+
+| Изменения относительно базы | Профиль и проверки |
+| --- | --- |
+| Только корневые README.md, AGENTS.md и docs/ci-cd-rules.md в любом сочетании | `instructions` — preflight на Ubuntu 24.04 |
+| ci.yml отдельно или вместе с этими документами | `pipeline` — preflight и Go-тесты контрактов CI и выпуска на Ubuntu |
+| Остальные изменения, пустой или неподтверждённый diff | `windows` — preflight и обе команды полной сборки и проверки упаковки на Windows Server 2025 x64 с WebView2 |
+
+При переименовании учитываются оба пути. Обязательный итог `CI / windows-go` требует успешного preflight и успеха Windows job для `windows`. Для двух остальных профилей Windows job должна быть пропущена. Отмена, ошибка или неизвестный профиль блокируют слияние. Серверные защиты сверяй в GitHub отдельно. Локальный выбор профиля показывает ожидаемые jobs, их результат проверяй в Actions.
+
+CI работает с правом чтения содержимого без секретов и публикации. Actions закреплены по SHA, Go и npm используют go.sum и frontend/package-lock.json. На Windows сборка и smoke ограничены вместе с упаковкой 20 минутами. Артефакты CI остаются на временном runner.
+
+Серверный CD отключён. [Выпуск](.github/workflows/release.yml) выполняется только по согласованному финальному тегу из истории `main` по [Windows release runbook](docs/runbooks/windows-release.md). Для точного portable executable обязательны проверки Windows 11 Home/Pro, [измерения E12](docs/runbooks/windows-validation.md) и [B02 two-host LIVE](docs/runbooks/secure-remote-access.md). Правила сборки, данных, регрессии, Actions, прав и аудита приведены в [CI/CD Rules, §2–7](docs/ci-cd-rules.md).
+
+Для отдельно поручённого прогона открой [Full regression](.github/workflows/full-regression.yml) в GitHub Actions, выбери `Run workflow` на ветке `main` и введи полный SHA коммита в `expected_sha`. Укажи все 40 шестнадцатеричных символов SHA в нижнем регистре. Перед Windows-проверками job `verify-revision` отклоняет несовпадение ветки или SHA. Сверь `head_sha` прогона с поручением. Автоматизированный набор включает Go, frontend, сборку, нативный smoke и локальные проверки упаковки. Прогон не публикует релиз и не запускает CD.
 
 ## Данные и ограничения
 
-Данные находятся в `%LOCALAPPDATA%\LLM Inspector\`: `data\inspector.db` (SQLite WAL schema v5), `settings.json` (совместимые v1/v2), `remote-access.json` (только DPAPI ciphertext). Существующая C# history/settings читаются без потери committed записей. Corrupt/newer schema не пересоздаётся автоматически.
+Данные находятся в `%LOCALAPPDATA%\LLM Inspector\`: `data\inspector.db` (SQLite WAL schema v5), `settings.json` (совместимые v1/v2), `remote-access.json` (только DPAPI ciphertext). Существующая C# history/settings читаются без потери committed записей. В SQLite используется один writer. При запуске выполняется quick_check. Для миграций и восстановления проверь сохранность подтверждённых записей после штатного и аварийного завершения. Пользовательское резервное копирование отложено. Corrupt/newer schema не пересоздаётся автоматически.
 
 Prompt, response, reasoning, tool arguments/results и user code не сохраняются, не индексируются и не логируются. Private payload проходит к backend, но telemetry извлекает только allowlisted metadata. Runtime/export tests используют synthetic canaries, не пользовательскую БД.
 

@@ -72,7 +72,7 @@ Migrations v1–v5 закреплены независимыми SHA-256 normali
 
 `eng/release/Test-ReleaseTools.ps1` проверяет local payload и tamper-negative cases без публикации. SPDX содержит linked Go dependencies, Go toolchain/runtime и locked npm build dependencies с разными relationship types. Manifest связывает source SHA, executable SHA/size, frontend lock и prerequisite WebView2.
 
-CI `windows-go` работает на ephemeral `windows-2025` с read-only token. Trusted final-tag release строит executable один раз и передаёт immutable payload отдельному минимально привилегированному publish job. Версия остаётся 1.0; server CD disabled, DEPLOY N/A. Safety/permissions/release gates при stack cutover не изменены. Процедура — [Windows release runbook](runbooks/windows-release.md).
+Итоговый [статус CI](../README.md#проверки-и-поставка) `windows-go` формируется на Ubuntu. Нативные проверки выполняются на временном runner `windows-2025` с правом чтения репозитория. Trusted final-tag release строит executable один раз и передаёт immutable payload отдельному минимально привилегированному publish job. Версия остаётся 1.0; server CD disabled, DEPLOY N/A. Safety/permissions/release gates при stack cutover не изменены. Процедура — [Windows release runbook](runbooks/windows-release.md).
 
 ## Ограничения и технический долг
 
