@@ -40,10 +40,11 @@ jobs:
           def git(*args):
               return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL).decode("utf-8")
 
+          instructions = {"AGENTS.md", "README.md", "docs/ci-cd-rules.md"}
+
           def choose(paths, complete):
               if not complete or not paths:
                   return "windows"
-              instructions = {"AGENTS.md", "docs/ci-cd-rules.md"}
               if set(paths) <= instructions:
                   return "instructions"
               if set(paths) <= instructions | {".github/workflows/ci.yml"}:
@@ -58,7 +59,11 @@ jobs:
               (["scripts/build-windows.ps1"], True, "windows"),
               (["frontend/package-lock.json"], True, "windows"),
               ([".github/workflows/release.yml"], True, "windows"),
-              (["README.md"], True, "windows"),
+              (["README.md"], True, "instructions"),
+              (["README.md", ".github/workflows/ci.yml"], True, "pipeline"),
+              (["README.md", ".github/workflows/full-regression.yml"], True, "windows"),
+              (["README.md", "scripts/build-windows.ps1"], True, "windows"),
+              (["README.md"], False, "windows"),
               (["AGENTS.md", "internal/domain/model.go"], True, "windows"),
               (["AGENTS.md"], False, "windows"),
               ([], True, "windows"),
@@ -114,13 +119,14 @@ jobs:
               parents = git("rev-list", "--parents", "-n", "1", actual).split()[1:]
               if actual != head and parents != [base, head]:
                   raise ValueError("checkout does not match candidate or exact PR merge")
-              paths = [p for p in git("diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0") if p]
+              # A PR checkout includes changes from the base since the branch forked.
+              paths = [p for p in git("diff", "--no-renames", "--name-only", "-z", base, actual, "--").split("\0") if p]
               complete = True
           except (ValueError, subprocess.CalledProcessError, UnicodeError):
               print("Incomplete/unverified diff: selecting Windows profile.")
           profile = choose(paths, complete)
 
-          for name in ("AGENTS.md", "docs/ci-cd-rules.md"):
+          for name in sorted(instructions):
               path = pathlib.Path(name)
               raw = path.read_bytes()
               body = raw.decode("utf-8-sig")
@@ -135,8 +141,9 @@ jobs:
                   if target and not (path.parent / target).exists():
                       raise ValueError("Broken link: " + name + " -> " + target)
           if complete:
-              subprocess.run(["git", "diff", "--check", base, head, "--"], check=True)
-          print(json.dumps({"profile": profile, "complete": complete, "base": base, "head": head, "paths": paths}))
+              subprocess.run(["git", "diff", "--check", base, actual, "--"], check=True)
+          print(json.dumps({"profile": profile, "complete": complete, "base": base, "head": head,
+                            "tested": actual if complete else None, "paths": paths}))
           if os.environ.get("GITHUB_OUTPUT"):
               with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
                   out.write("profile=" + profile + "\n")
